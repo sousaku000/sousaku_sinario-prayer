@@ -1674,7 +1674,7 @@ const nextLinearScene = getNextLinearSceneInChapter(scene); if (nextLinearScene)
 </head>
 <body>
 
-<!-- ==================== 画面最上部ナビゲーション ====================
+<!-- ==================== 画面最上部ナビゲーション ==================== -->
 <header id="top-global-bar" class="top-global-bar" style="display:none;">
   <div class="top-global-inner">
     <div class="top-mode-row">
@@ -1683,6 +1683,7 @@ const nextLinearScene = getNextLinearSceneInChapter(scene); if (nextLinearScene)
         <p class="top-brand-title" id="topbar-scenario-title">霧の遺跡と古びた扉</p>
       </div>
       <div class="top-mode-tabs">
+        <button type="button" class="mode-tab-btn" id="modebtn-home" onclick="switchTab('home')">トップ</button>
         <button type="button" class="mode-tab-btn" id="modebtn-play" onclick="switchTab('play')">1. プレイ</button>
         <button type="button" class="mode-tab-btn" id="modebtn-chara" onclick="switchTab('chara')">2. キャラ設定</button>
         <button type="button" class="mode-tab-btn" id="modebtn-editor" onclick="switchTab('editor')">3. シナリオ作成</button>
@@ -3714,13 +3715,14 @@ function switchTab(tabName) {
   const isViewLocked = !!(currentScenario && currentScenario.lock && currentScenario.lock.viewLocked);
 
   if (tabName === "home") {
-    topBar.style.display = "none";
-    floatingTopBtn.style.display = "none";
+    if (topBar) topBar.style.display = "none";
+    if (floatingTopBtn) floatingTopBtn.style.display = "none";
     updateHomeSummary();
-  } else {
-    topBar.style.display = "block";
-    floatingTopBtn.style.display = "block";
-    document.getElementById("topbar-scenario-title").textContent = currentScenario.title;
+ } else {
+    if (topBar) topBar.style.display = "block";
+    if (floatingTopBtn) floatingTopBtn.style.display = "block";
+    const topbarTitleEl = document.getElementById("topbar-scenario-title");
+    if (topbarTitleEl) topbarTitleEl.textContent = currentScenario.title;
     ["play", "chara", "editor", "qa_editor"].forEach(k => {
       const btn = document.getElementById("modebtn-" + k);
       if (btn) btn.classList.toggle("active", k === tabName);
@@ -5163,17 +5165,22 @@ function startScenario(scenario, applyPreset = true, restoreProgress = false) {
   updateHUD();
   updateScenarioViewLockGates();
 
-  document.getElementById("play-scenario-title").textContent = currentScenario.title;
-  document.getElementById("play-scenario-author").textContent = "作：" + currentScenario.author;
-  document.getElementById("topbar-scenario-title").textContent = currentScenario.title;
+ const playTitleEl = document.getElementById("play-scenario-title");
+  if (playTitleEl) playTitleEl.textContent = currentScenario.title;
+
+  const playAuthorEl = document.getElementById("play-scenario-author");
+  if (playAuthorEl) playAuthorEl.textContent = "作：" + currentScenario.author;
+
+  const topbarTitleEl = document.getElementById("topbar-scenario-title");
+  if (topbarTitleEl) topbarTitleEl.textContent = currentScenario.title;
+
   const gameTitleEl = document.getElementById("game-card-scenario-title");
   if (gameTitleEl) gameTitleEl.textContent = currentScenario.title;
 
   updateHomeSummary();
   renderOtherCharactersUI();
   renderScenarioDetailTab();
-  renderScene();
-  renderMapTab();
+  renderScene();  renderMapTab();
   renderEventTab();
   renderGlossaryTab();
   renderQATab();
