@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>創作リアタイ風・非同期シナリオプレイヤー（v15.3）</title>
+<title>創作リアタイ風・非同期シナリオプレイヤー（v15.6）</title>
 <style>
   :root {
     --bg: #161822;
@@ -139,7 +139,7 @@
     box-shadow: inset 0 -2px 0 var(--accent);
   }
 
-  /* プレイ中 右余白のキャラ全身画像パネル（中央900pxと被らない自動拡大・表示/非表示切替対応） */
+  /* プレイ中 右余白のキャラ全身画像パネル */
   .right-fullbody-rail {
     display: none;
   }
@@ -425,6 +425,13 @@
     background: var(--bg);
     color: var(--text);
     font-size: 0.92rem;
+  }
+  input:disabled, textarea:disabled, select:disabled {
+    opacity: 0.72;
+    background: #1b1e2b;
+    color: var(--gold);
+    border-color: rgba(229, 184, 75, 0.45);
+    cursor: not-allowed;
   }
   textarea { min-height: 76px; resize: vertical; }
   .btn {
@@ -1123,7 +1130,7 @@
   </div>
 </header>
 
-<!-- ==================== プレイ中 右余白のキャラ全身画像パネル（中央と被らない自動拡大・表示/非表示切替対応） ==================== -->
+<!-- ==================== プレイ中 右余白のキャラ全身画像パネル ==================== -->
 <aside id="right-fullbody-rail" class="right-fullbody-rail" aria-label="探索者全身画像">
   <div class="right-fullbody-top">
     <span class="right-fullbody-label">探索者 全身</span>
@@ -1168,7 +1175,7 @@
         <button type="button" class="home-menu-btn" onclick="switchTab('editor')">
           <div>
             <span class="home-menu-title">3. シナリオ作成</span>
-            <span class="home-menu-desc">基本/X投稿用タグ設定・NPC・マップ・メインストーリー・イベントをタブごとに作成します</span>
+            <span class="home-menu-desc">基本/ステータス・カスタム項目・NPC・マップ・メインストーリー・イベントをタブごとに作成します</span>
           </div>
           <span class="home-menu-arrow">→</span>
         </button>
@@ -1211,381 +1218,387 @@
 
   <!-- ==================== 1. プレイ画面 ==================== -->
   <section id="view-play" class="view">
-    <!-- 1A. 「最初から」「つづきから」選択画面 -->
-    <div id="play-stage-entry" class="play-stage-panel active">
-      <div class="card">
-        <div class="row" style="align-items: center; justify-content: space-between;">
-          <div>
-            <strong id="play-scenario-title">霧の遺跡と古びた扉</strong>
-            <div class="hint" id="play-scenario-author">作：サンプルGM</div>
-          </div>
-          <div class="row">
-            <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.78rem;" onclick="exportPlayDataJSON()">プレイデータ書出</button>
-            <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
-              プレイデータ読込
-              <input type="file" accept=".json" style="display:none;" onchange="importPlayDataJSON(event)">
-            </label>
-            <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
-              シナリオ読込(JSON)
-              <input type="file" accept=".json" style="display:none;" onchange="importScenarioJSON(event, false)">
-            </label>
-          </div>
+    <div id="scenario-view-lock-gate" class="lock-banner" style="display:none;">
+      <div>
+        <strong>シナリオ閲覧ロック中</strong>
+        <span class="lock-badge">閲覧ロック</span>
+        <div class="hint" style="margin-top:2px;">このシナリオJSONは閲覧ロックされています。内容を確認・プレイするには解除用PINを入力してください。</div>
+      </div>
+      <div class="row" style="margin-top:8px; align-items:flex-end;">
+        <div class="col" style="max-width:240px;">
+          <label style="margin-top:0;">閲覧ロック解除用PIN</label>
+          <input type="password" id="unlock-view-pin-input" placeholder="PINを入力">
         </div>
+        <button type="button" class="btn btn-success" onclick="unlockScenarioView()">閲覧ロックを解除する</button>
+      </div>
+    </div>
 
-        <div class="play-entry-grid">
-          <div class="entry-choice-card featured">
+    <div id="play-content-wrapper">
+      <!-- 1A. 「最初から」「つづきから」選択画面 -->
+      <div id="play-stage-entry" class="play-stage-panel active">
+        <div class="card">
+          <div class="row" style="align-items: center; justify-content: space-between;">
             <div>
-              <h3 style="margin-top:0;">最初から</h3>
-              <p class="hint">新しいキャラクターを作成して、ストーリーの最初から冒険を始めます。</p>
+              <strong id="play-scenario-title">霧の遺跡と古びた扉</strong>
+              <div class="hint" id="play-scenario-author">作：サンプルGM</div>
             </div>
-            <button type="button" class="btn btn-block" onclick="openNewCharacterCreation()">キャラを作成して開始 →</button>
-          </div>
-
-          <div class="entry-choice-card">
-            <div>
-              <h3 style="margin-top:0; color:var(--success);">つづきから</h3>
-              <p class="hint">保存されているキャラクターを選択して、続きからプレイを再開します。</p>
-            </div>
-            <button type="button" class="btn btn-success btn-block" onclick="openSavedCharacterSelect()">キャラを選択して再開 →</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 1B. 「最初から」→「キャラを作成」画面 -->
-    <div id="play-stage-create-chara" class="play-stage-panel">
-      <div class="card">
-        <h2>キャラを作成（最初からプレイ）</h2>
-        <p class="hint">新しい探索者の名前・人称・ステータスを作成し、そのままメインストーリーを開始します。</p>
-
-        <div class="row">
-          <div class="col">
-            <label>キャラクター名</label>
-            <input type="text" id="create-cfg-name" value="アレン">
-          </div>
-          <div class="col">
-            <label>性別</label>
-            <select id="create-cfg-gender">
-              <option value="男性">男性</option>
-              <option value="女性">女性</option>
-              <option value="その他">その他</option>
-            </select>
-          </div>
-          <div class="col">
-            <label>年齢</label>
-            <input type="text" id="create-cfg-age" value="18歳">
-          </div>
-          <div class="col">
-            <label>身長</label>
-            <input type="text" id="create-cfg-height" value="175cm">
-          </div>
-        </div>
-
-        <div class="row">
-          <div class="col">
-            <label>一人称</label>
-            <input type="text" id="create-cfg-first" value="俺">
-          </div>
-          <div class="col">
-            <label>二人称</label>
-            <input type="text" id="create-cfg-second" value="お前">
-          </div>
-          <div class="col">
-            <label>三人称</label>
-            <input type="text" id="create-cfg-third" value="あいつ">
-          </div>
-        </div>
-
-        <label>プロフィール</label>
-        <textarea id="create-cfg-profile" style="min-height:64px;"></textarea>
-
-        <div id="create-custom-fields-area"></div>
-
-        <div class="hint" id="create-stat-cap-hint" style="margin-top:10px;">ステータス合計最大値：15</div>
-        <div class="row" style="margin-top:4px;">
-          <div class="col">
-            <label>筋力（1〜10）</label>
-            <input type="number" id="create-cfg-str" min="1" max="10" value="5" oninput="updateCreateStatTotal()">
-          </div>
-          <div class="col">
-            <label>知力（1〜10）</label>
-            <input type="number" id="create-cfg-int" min="1" max="10" value="5" oninput="updateCreateStatTotal()">
-          </div>
-          <div class="col">
-            <label>運（1〜10）</label>
-            <input type="number" id="create-cfg-luk" min="1" max="10" value="5" oninput="updateCreateStatTotal()">
-          </div>
-        </div>
-        <div class="hint" id="create-stat-total-status" style="margin-top:4px;">現在の合計：15 / 上限：15</div>
-
-        <div class="row" style="margin-top:16px;">
-          <button type="button" class="btn btn-sub col" onclick="setPlayStage('entry')">← 「最初から／つづきから」に戻る</button>
-          <button type="button" class="btn col" onclick="confirmNewCharacterAndStart()">このキャラで最初から始める</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 1C. 「つづきから」→「キャラを選択」画面 -->
-    <div id="play-stage-select-chara" class="play-stage-panel">
-      <div class="card">
-        <h2>キャラを選択（つづきからプレイ）</h2>
-        <p class="hint">続きから遊びたいキャラクターを選択してください。</p>
-        <div id="saved-chara-list-container" style="margin-top:10px;"></div>
-        <div style="margin-top:12px;">
-          <button type="button" class="btn btn-sub" onclick="setPlayStage('entry')">← 「最初から／つづきから」に戻る</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 1D. 本編プレイ画面 -->
-    <div id="play-stage-game" class="play-stage-panel">
-      <div class="card">
-        <div class="play-header">
-          <span>探索者：<strong id="hud-chara-name">アレン</strong>（一人称：<span id="hud-first-person">俺</span>）</span>
-          <span id="hud-stats">筋力:5 / 知力:5 / 運:5</span>
-        </div>
-
-        <!-- 現在地ステータス表示＆共有バー -->
-        <div class="now-status-bar">
-          <div>
-            <strong style="color:var(--accent);">現在地ステータス：</strong>
-            <span class="now-status-pill" id="now-status-chapter">第1章</span>
-            <span class="now-status-pill" id="now-status-location">霧深い森の入り口</span>
-            <span class="now-status-pill" id="now-status-sceneid">ID: scene_01</span>
-          </div>
-          <button type="button" class="btn btn-sub" style="padding:4px 10px; font-size:0.75rem;" onclick="copyCurrentStatusText()">現在地をコピー</button>
-        </div>
-
-        <!-- スマホ・狭画面向け 全身画像カード -->
-        <div id="mobile-fullbody-card" class="mobile-fullbody-card">
-          <img id="mobile-fullbody-img" class="mobile-fullbody-thumb" src="" alt="探索者全身" onclick="openImageModal(this.src, charaData.name + ' の全身画像')">
-          <div style="flex:1;">
-            <strong id="mobile-fullbody-name" style="font-size:0.9rem;">アレン</strong>
-            <div class="hint" style="font-size:0.74rem;">全身画像（タップで拡大）</div>
-          </div>
-          <button type="button" class="btn btn-sub" style="padding:4px 8px; font-size:0.72rem;" onclick="toggleFullbodyRailVisibility()">非表示</button>
-        </div>
-
-        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span class="hint">シナリオ：<strong><span id="game-card-scenario-title">霧の遺跡と古びた扉</span></strong></span>
-          <div class="row">
-            <button type="button" class="btn btn-sub" id="toggle-fullbody-btn" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleFullbodyRailVisibility()">全身画像：表示中</button>
-            <button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.78rem;" onclick="exportPlayDataJSON()">プレイデータ書出</button>
-            <label class="btn btn-sub" style="margin:0; padding:5px 10px; font-size:0.78rem; cursor:pointer;">
-              プレイデータ読込
-              <input type="file" accept=".json" style="display:none;" onchange="importPlayDataJSON(event)">
-            </label>
-            <button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.78rem;" onclick="setPlayStage('entry')">最初から／つづきから選択へ</button>
-          </div>
-        </div>
-
-        <!-- サブタブ0：シナリオ詳細 -->
-        <div id="panel-detail" class="play-panel">
-          <div class="dialogue-box" style="min-height:auto;">
-            <div class="dialogue-content-layer">
-              <div class="scenario-detail-meta">
-                <span>タイトル：<strong id="detail-scenario-title" style="color:var(--text);"></strong></span>
-                <span>作成者：<strong id="detail-scenario-author" style="color:var(--text);"></strong></span>
-                <span>X投稿用タグ：<strong id="detail-scenario-tags" style="color:var(--gold);"></strong></span>
-              </div>
-              <div id="detail-image-wrap" class="scene-image-box" style="display:none;">
-                <img id="detail-scenario-image" src="" alt="シナリオ詳細画像" onclick="openImageModal(this.src, currentScenario.title + ' の詳細画像')" style="cursor:pointer;">
-              </div>
-              <div id="detail-scenario-body" class="scenario-detail-body"></div>
+            <div class="row">
+              <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.78rem;" onclick="exportPlayDataJSON()">プレイデータ書出</button>
+              <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
+                プレイデータ読込
+                <input type="file" accept=".json" style="display:none;" onchange="importPlayDataJSON(event)">
+              </label>
+              <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
+                シナリオ読込(JSON)
+                <input type="file" accept=".json" style="display:none;" onchange="importScenarioJSON(event, false)">
+              </label>
             </div>
           </div>
-        </div>
 
-        <!-- サブタブ1：メインストーリー -->
-        <div id="panel-story" class="play-panel active">
-          <div class="dialogue-box" id="stage-dialogue-box">
-            <div id="stage-bg-layer" class="dialogue-bg-layer"></div>
-            <div class="dialogue-content-layer">
+          <div class="play-entry-grid">
+            <div class="entry-choice-card featured">
               <div>
-                <span class="chapter-tag" id="stage-chapter">第1章</span>
-                <span class="location-tag" id="stage-location">場所名</span>
+                <h3 style="margin-top:0;">最初から</h3>
+                <p class="hint">新しいキャラクターを作成して、ストーリーの最初から冒険を始めます。</p>
               </div>
-              <div id="stage-image-wrap" class="scene-image-box" style="display:none;">
-                <img id="stage-scene-image" src="" alt="シーン画像">
+              <button type="button" class="btn btn-block" onclick="openNewCharacterCreation()">キャラを作成して開始 →</button>
+            </div>
+
+            <div class="entry-choice-card">
+              <div>
+                <h3 style="margin-top:0; color:var(--success);">つづきから</h3>
+                <p class="hint">保存されているキャラクターを選択して、続きからプレイを再開します。</p>
               </div>
-              <div id="stage-chat-stream" class="chat-stream"></div>
+              <button type="button" class="btn btn-success btn-block" onclick="openSavedCharacterSelect()">キャラを選択して再開 →</button>
             </div>
-          </div>
-
-          <!-- 探索者の行動・セリフ記入＆ログ化エリア -->
-          <div class="player-action-box">
-            <div class="player-action-header">
-              <strong style="font-size:0.9rem; color:var(--accent);">このシーンでの自分の行動・セリフを記入（ログ化）</strong>
-              <span class="save-status-msg" id="action-log-save-status"></span>
-            </div>
-            <p class="hint" style="margin:0 0 6px;">メインストーリーでは探索者のセリフは自動表示されません。自分のキャラがどう動き、何を言ったかを自由に記入してログに残せます。</p>
-            <textarea id="scene-player-action-input" style="min-height:66px;" placeholder="例：「ここは俺が前に出る。気をつけろ」と声をかけ、石扉の紋章に手を伸ばした。" oninput="autoSaveCurrentSceneAction(this.value)"></textarea>
-
-            <div class="tag-attach-toolbar">
-              <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
-                <input type="checkbox" id="spoiler-chapter-tag-toggle" checked onchange="onSpoilerTagToggleChange()" style="width:auto; margin:0;">
-                <span>章ネタバレ防止タグを付ける（コピー時点の現在地・章）</span>
-              </label>
-              <div class="tag-preview-line" id="story-log-tag-preview">付与タグ：なし</div>
-            </div>
-
-            <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center;">
-              <button type="button" class="btn" style="padding:6px 14px; font-size:0.82rem;" onclick="saveCurrentSceneActionManual()">行動をログに記録</button>
-              <button type="button" class="btn btn-plaza" style="padding:6px 12px; font-size:0.8rem;" onclick="copyFormattedActionLogs()">整形してログをコピー（タグ付）</button>
-            </div>
-
-            <div class="action-log-history">
-              <strong style="font-size:0.84rem; color:var(--subtext);">記録済みの自分の行動ログ一覧</strong>
-              <div id="player-action-log-list"></div>
-            </div>
-          </div>
-
-          <div class="choices-area" id="stage-choices"></div>
-
-          <div id="ending-box" style="display:none; margin-top:16px;">
-            <h3>冒険の記録＆行動メモ（Xシェア用ログ・タグ自動付与）</h3>
-            <div class="tag-attach-toolbar" style="margin-top:6px;">
-              <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
-                <input type="checkbox" id="ending-spoiler-chapter-tag-toggle" checked onchange="syncSpoilerTagToggles('ending')" style="width:auto; margin:0;">
-                <span>章ネタバレ防止タグを付ける（現在地・章）</span>
-              </label>
-              <div class="tag-preview-line" id="ending-log-tag-preview">付与タグ：なし</div>
-            </div>
-            <div class="result-log" id="result-log-text"></div>
-            <button type="button" class="btn btn-block" onclick="copyResultLog()">ログをコピーする（タグ付）</button>
           </div>
         </div>
+      </div>
 
-        <!-- サブタブ2：マップ -->
-        <div id="panel-map" class="play-panel">
-          <div id="map-spots-grid" class="map-grid"></div>
+      <!-- 1B. 「最初から」→「キャラを作成」画面 -->
+      <div id="play-stage-create-chara" class="play-stage-panel">
+        <div class="card">
+          <h2>キャラを作成（最初からプレイ）</h2>
+          <p class="hint">新しい探索者の名前・人称・プロフィールを作成し、そのままメインストーリーを開始します。</p>
 
-          <div id="map-detail-box" class="dialogue-box" style="min-height:auto;">
-            <div class="dialogue-content-layer">
-              <div class="location-tag" id="map-detail-name">エリア名</div>
-              <div id="map-detail-image-wrap" class="scene-image-box" style="display:none;">
-                <img id="map-detail-image" src="" alt="マップエリア画像">
+          <div class="row">
+            <div class="col">
+              <label>キャラクター名</label>
+              <input type="text" id="create-cfg-name" value="アレン">
+            </div>
+            <div class="col">
+              <label>性別</label>
+              <select id="create-cfg-gender">
+                <option value="男性">男性</option>
+                <option value="女性">女性</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+            <div class="col">
+              <label>年齢</label>
+              <input type="text" id="create-cfg-age" value="18歳">
+            </div>
+            <div class="col">
+              <label>身長</label>
+              <input type="text" id="create-cfg-height" value="175cm">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col">
+              <label>一人称</label>
+              <input type="text" id="create-cfg-first" value="俺">
+            </div>
+            <div class="col">
+              <label>二人称</label>
+              <input type="text" id="create-cfg-second" value="お前">
+            </div>
+            <div class="col">
+              <label>三人称</label>
+              <input type="text" id="create-cfg-third" value="あいつ">
+            </div>
+          </div>
+
+          <label>プロフィール</label>
+          <textarea id="create-cfg-profile" style="min-height:64px;"></textarea>
+
+          <div id="create-custom-fields-area"></div>
+
+          <div id="create-stat-section">
+            <div class="hint" id="create-stat-cap-hint" style="margin-top:10px;">ステータス合計最大値：15</div>
+            <div id="create-stat-inputs-area" class="row" style="margin-top:4px;"></div>
+            <div class="hint" id="create-stat-total-status" style="margin-top:4px;">現在の合計：15 / 上限：15</div>
+          </div>
+
+          <div class="row" style="margin-top:16px;">
+            <button type="button" class="btn btn-sub col" onclick="setPlayStage('entry')">← 「最初から／つづきから」に戻る</button>
+            <button type="button" class="btn col" onclick="confirmNewCharacterAndStart()">このキャラで最初から始める</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1C. 「つづきから」→「キャラを選択」画面 -->
+      <div id="play-stage-select-chara" class="play-stage-panel">
+        <div class="card">
+          <h2>キャラを選択（つづきからプレイ）</h2>
+          <p class="hint">続きから遊びたいキャラクターを選択してください。</p>
+          <div id="saved-chara-list-container" style="margin-top:10px;"></div>
+          <div style="margin-top:12px;">
+            <button type="button" class="btn btn-sub" onclick="setPlayStage('entry')">← 「最初から／つづきから」に戻る</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1D. 本編プレイ画面 -->
+      <div id="play-stage-game" class="play-stage-panel">
+        <div class="card">
+          <div class="play-header">
+            <span>探索者：<strong id="hud-chara-name">アレン</strong>（一人称：<span id="hud-first-person">俺</span>）</span>
+            <span id="hud-stats">筋力:5 / 知力:5 / 運:5</span>
+          </div>
+
+          <!-- 現在地ステータス表示＆共有バー -->
+          <div class="now-status-bar">
+            <div>
+              <strong style="color:var(--accent);">現在地ステータス：</strong>
+              <span class="now-status-pill" id="now-status-chapter">第1章</span>
+              <span class="now-status-pill" id="now-status-location">霧深い森の入り口</span>
+              <span class="now-status-pill" id="now-status-sceneid">ID: scene_01</span>
+            </div>
+            <button type="button" class="btn btn-sub" style="padding:4px 10px; font-size:0.75rem;" onclick="copyCurrentStatusText()">現在地をコピー</button>
+          </div>
+
+          <!-- スマホ・狭画面向け 全身画像カード -->
+          <div id="mobile-fullbody-card" class="mobile-fullbody-card">
+            <img id="mobile-fullbody-img" class="mobile-fullbody-thumb" src="" alt="探索者全身" onclick="openImageModal(this.src, charaData.name + ' の全身画像')">
+            <div style="flex:1;">
+              <strong id="mobile-fullbody-name" style="font-size:0.9rem;">アレン</strong>
+              <div class="hint" style="font-size:0.74rem;">全身画像（タップで拡大）</div>
+            </div>
+            <button type="button" class="btn btn-sub" style="padding:4px 8px; font-size:0.72rem;" onclick="toggleFullbodyRailVisibility()">非表示</button>
+          </div>
+
+          <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span class="hint">シナリオ：<strong><span id="game-card-scenario-title">霧の遺跡と古びた扉</span></strong></span>
+            <div class="row">
+              <button type="button" class="btn btn-sub" id="toggle-fullbody-btn" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleFullbodyRailVisibility()">全身画像：表示中</button>
+              <button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.78rem;" onclick="exportPlayDataJSON()">プレイデータ書出</button>
+              <label class="btn btn-sub" style="margin:0; padding:5px 10px; font-size:0.78rem; cursor:pointer;">
+                プレイデータ読込
+                <input type="file" accept=".json" style="display:none;" onchange="importPlayDataJSON(event)">
+              </label>
+              <button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.78rem;" onclick="setPlayStage('entry')">最初から／つづきから選択へ</button>
+            </div>
+          </div>
+
+          <!-- サブタブ0：シナリオ詳細 -->
+          <div id="panel-detail" class="play-panel">
+            <div class="dialogue-box" style="min-height:auto;">
+              <div class="dialogue-content-layer">
+                <div class="scenario-detail-meta">
+                  <span>タイトル：<strong id="detail-scenario-title" style="color:var(--text);"></strong></span>
+                  <span>作成者：<strong id="detail-scenario-author" style="color:var(--text);"></strong></span>
+                  <span>X投稿用タグ：<strong id="detail-scenario-tags" style="color:var(--gold);"></strong></span>
+                </div>
+                <div id="detail-image-wrap" class="scene-image-box" style="display:none;">
+                  <img id="detail-scenario-image" src="" alt="シナリオ詳細画像" onclick="openImageModal(this.src, currentScenario.title + ' の詳細画像')" style="cursor:pointer;">
+                </div>
+                <div id="detail-scenario-body" class="scenario-detail-body"></div>
               </div>
-              <div class="scene-text" id="map-detail-desc"></div>
+            </div>
+          </div>
 
-              <div class="map-interact-section">
-                <strong style="font-size:0.88rem;">この場所にいる人・調べられる物（選択して話す／調べる）</strong>
-                <div id="map-interact-targets" class="interact-btn-grid"></div>
+          <!-- サブタブ1：メインストーリー -->
+          <div id="panel-story" class="play-panel active">
+            <div class="dialogue-box" id="stage-dialogue-box">
+              <div id="stage-bg-layer" class="dialogue-bg-layer"></div>
+              <div class="dialogue-content-layer">
+                <div>
+                  <span class="chapter-tag" id="stage-chapter">第1章</span>
+                  <span class="location-tag" id="stage-location">場所名</span>
+                </div>
+                <div id="stage-image-wrap" class="scene-image-box" style="display:none;">
+                  <img id="stage-scene-image" src="" alt="シーン画像">
+                </div>
+                <div id="stage-chat-stream" class="chat-stream"></div>
+              </div>
+            </div>
 
-                <div id="map-interact-result" class="interact-dialogue-card" style="display:none;">
-                  <img id="map-interact-avatar" src="" alt="対象アイコン">
-                  <div style="flex:1;">
-                    <div>
-                      <strong id="map-interact-title"></strong>
-                      <span class="kind-pill" id="map-interact-badge"></span>
+            <!-- 探索者の行動・セリフ記入＆ログ化エリア -->
+            <div class="player-action-box">
+              <div class="player-action-header">
+                <strong style="font-size:0.9rem; color:var(--accent);">このシーンでの自分の行動・セリフを記入（ログ化）</strong>
+                <span class="save-status-msg" id="action-log-save-status"></span>
+              </div>
+              <p class="hint" style="margin:0 0 6px;">メインストーリーでは探索者のセリフは自動表示されません。自分のキャラがどう動き、何を言ったかを自由に記入してログに残せます。</p>
+              <textarea id="scene-player-action-input" style="min-height:66px;" placeholder="例：「ここは俺が前に出る。気をつけろ」と声をかけ、石扉の紋章に手を伸ばした。" oninput="autoSaveCurrentSceneAction(this.value)"></textarea>
+
+              <div class="tag-attach-toolbar">
+                <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+                  <input type="checkbox" id="spoiler-chapter-tag-toggle" checked onchange="onSpoilerTagToggleChange()" style="width:auto; margin:0;">
+                  <span>章ネタバレ防止タグを付ける（コピー時点の現在地・章）</span>
+                </label>
+                <div class="tag-preview-line" id="story-log-tag-preview">付与タグ：なし</div>
+              </div>
+
+              <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center;">
+                <button type="button" class="btn" style="padding:6px 14px; font-size:0.82rem;" onclick="saveCurrentSceneActionManual()">行動をログに記録</button>
+                <button type="button" class="btn btn-plaza" style="padding:6px 12px; font-size:0.8rem;" onclick="copyFormattedActionLogs()">整形してログをコピー（タグ付）</button>
+              </div>
+
+              <div class="action-log-history">
+                <strong style="font-size:0.84rem; color:var(--subtext);">記録済みの自分の行動ログ一覧</strong>
+                <div id="player-action-log-list"></div>
+              </div>
+            </div>
+
+            <div class="choices-area" id="stage-choices"></div>
+
+            <div id="ending-box" style="display:none; margin-top:16px;">
+              <h3>冒険の記録＆行動メモ（Xシェア用ログ・タグ自動付与）</h3>
+              <div class="tag-attach-toolbar" style="margin-top:6px;">
+                <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+                  <input type="checkbox" id="ending-spoiler-chapter-tag-toggle" checked onchange="syncSpoilerTagToggles('ending')" style="width:auto; margin:0;">
+                  <span>章ネタバレ防止タグを付ける（現在地・章）</span>
+                </label>
+                <div class="tag-preview-line" id="ending-log-tag-preview">付与タグ：なし</div>
+              </div>
+              <div class="result-log" id="result-log-text"></div>
+              <button type="button" class="btn btn-block" onclick="copyResultLog()">ログをコピーする（タグ付）</button>
+            </div>
+          </div>
+
+          <!-- サブタブ2：マップ -->
+          <div id="panel-map" class="play-panel">
+            <div id="map-spots-grid" class="map-grid"></div>
+
+            <div id="map-detail-box" class="dialogue-box" style="min-height:auto;">
+              <div class="dialogue-content-layer">
+                <div class="location-tag" id="map-detail-name">エリア名</div>
+                <div id="map-detail-image-wrap" class="scene-image-box" style="display:none;">
+                  <img id="map-detail-image" src="" alt="マップエリア画像">
+                </div>
+                <div class="scene-text" id="map-detail-desc"></div>
+
+                <div class="map-interact-section">
+                  <strong style="font-size:0.88rem;">この場所にいる人・調べられる物（選択して話す／調べる）</strong>
+                  <div id="map-interact-targets" class="interact-btn-grid"></div>
+
+                  <div id="map-interact-result" class="interact-dialogue-card" style="display:none;">
+                    <img id="map-interact-avatar" src="" alt="対象アイコン">
+                    <div style="flex:1;">
+                      <div>
+                        <strong id="map-interact-title"></strong>
+                        <span class="kind-pill" id="map-interact-badge"></span>
+                      </div>
+                      <div class="hint" id="map-interact-sub" style="margin-top:2px;"></div>
+                      <div class="scene-text" id="map-interact-text" style="margin-top:6px;"></div>
                     </div>
-                    <div class="hint" id="map-interact-sub" style="margin-top:2px;"></div>
-                    <div class="scene-text" id="map-interact-text" style="margin-top:6px;"></div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- サブタブ3：イベント -->
-        <div id="panel-event" class="play-panel">
-          <div class="event-section-box">
-            <div class="event-section-header">
-              <div>
-                <strong style="font-size:0.98rem; color:var(--gold);">シナリオイベント（GM用意）</strong>
-                <div class="hint">開催中の公式イベントを確認できます。各イベントに紐づけて個人イベントを作成することもできます。</div>
-              </div>
-              <div class="row" style="align-items:center;">
-                <label class="btn btn-sub" style="margin:0; padding:5px 10px; font-size:0.78rem; cursor:pointer;">
-                  シナリオイベントJSON読込
-                  <input type="file" accept=".json" style="display:none;" onchange="importEventsJSON(event)">
-                </label>
-                <label class="spot-check-item" style="margin:0;">
-                  <input type="checkbox" id="play-show-ended-events" onchange="renderEventTab()">
-                  <span>開催前・終了済みも表示する</span>
-                </label>
-              </div>
-            </div>
-            <div id="event-list-container"></div>
-          </div>
-
-          <div class="event-section-box personal-box">
-            <div class="event-section-header">
-              <div>
-                <strong style="font-size:0.98rem; color:#7ee0c3;">個人イベント・サブイベント（プレイヤー／他プレイヤー作成枠）</strong>
-                <div class="hint">自分や他プレイヤーの個人イベントを作成・追加読み込み・個別削除・JSON書き出ししてGMや他者と共有できます。</div>
-              </div>
-              <div class="row" style="align-items:center;">
-                <button type="button" class="btn btn-plaza" style="padding:6px 11px; font-size:0.78rem;" onclick="togglePersonalEventForm()">＋ 個人イベントを作成</button>
-                <label class="btn btn-sub" style="margin:0; padding:6px 11px; font-size:0.78rem; cursor:pointer;">
-                  他プレイヤーのイベントJSONを追加読込
-                  <input type="file" accept=".json" style="display:none;" onchange="importPersonalEventsJSON(event)">
-                </label>
-                <button type="button" class="btn btn-sub" style="padding:6px 11px; font-size:0.78rem;" onclick="exportPersonalEventsJSON()">個人イベントをJSON書き出し</button>
-              </div>
-            </div>
-
-            <div id="personal-event-form" class="personal-event-form-box" style="display:none;">
-              <strong style="font-size:0.9rem; color:#7ee0c3;">新しい個人イベント（サブイベント）を作成</strong>
-              <div class="row" style="margin-top:6px;">
-                <div class="col">
-                  <label style="margin-top:0;">作成者（自分／読み込んだ他キャラ）</label>
-                  <select id="pe-creator-select"></select>
+          <!-- サブタブ3：イベント -->
+          <div id="panel-event" class="play-panel">
+            <div class="event-section-box">
+              <div class="event-section-header">
+                <div>
+                  <strong style="font-size:0.98rem; color:var(--gold);">シナリオイベント（GM用意）</strong>
+                  <div class="hint">開催中の公式イベントを確認できます。各イベントに紐づけて個人イベントを作成することもできます。</div>
                 </div>
-                <div class="col">
-                  <label style="margin-top:0;">紐づくシナリオイベント（任意・なし可）</label>
-                  <select id="pe-parent-select"></select>
+                <div class="row" style="align-items:center;">
+                  <label class="btn btn-sub" style="margin:0; padding:5px 10px; font-size:0.78rem; cursor:pointer;">
+                    シナリオイベントJSON読込
+                    <input type="file" accept=".json" style="display:none;" onchange="importEventsJSON(event)">
+                  </label>
+                  <label class="spot-check-item" style="margin:0;">
+                    <input type="checkbox" id="play-show-ended-events" onchange="renderEventTab()">
+                    <span>開催前・終了済みも表示する</span>
+                  </label>
                 </div>
               </div>
-              <label>個人イベントタイトル</label>
-              <input type="text" id="pe-title-input" placeholder="例：焚き火のそばの小さな相談会">
-              <label>イベント内容</label>
-              <textarea id="pe-content-input" style="min-height:68px;" placeholder="イベントの内容や交流シチュエーションを記入してください（{name}などのタグも使えます）"></textarea>
-              <label>イベント画像（任意）</label>
-              <div class="row" style="align-items:center;">
-                <input type="file" id="pe-image-file" accept="image/*" style="font-size:0.78rem; max-width:260px;" onchange="uploadPersonalEventFormImage(event)">
-                <button type="button" class="btn btn-sub" style="padding:4px 10px; font-size:0.75rem;" onclick="clearPersonalEventFormImage()">画像をクリア</button>
+              <div id="event-list-container"></div>
+            </div>
+
+            <div class="event-section-box personal-box">
+              <div class="event-section-header">
+                <div>
+                  <strong style="font-size:0.98rem; color:#7ee0c3;">個人イベント・サブイベント（プレイヤー／他プレイヤー作成枠）</strong>
+                  <div class="hint">自分や他プレイヤーの個人イベントを作成・追加読み込み・個別削除・JSON書き出ししてGMや他者と共有できます。</div>
+                </div>
+                <div class="row" style="align-items:center;">
+                  <button type="button" class="btn btn-plaza" style="padding:6px 11px; font-size:0.78rem;" onclick="togglePersonalEventForm()">＋ 個人イベントを作成</button>
+                  <label class="btn btn-sub" style="margin:0; padding:6px 11px; font-size:0.78rem; cursor:pointer;">
+                    他プレイヤーのイベントJSONを追加読込
+                    <input type="file" accept=".json" style="display:none;" onchange="importPersonalEventsJSON(event)">
+                  </label>
+                  <button type="button" class="btn btn-sub" style="padding:6px 11px; font-size:0.78rem;" onclick="exportPersonalEventsJSON()">個人イベントをJSON書き出し</button>
+                </div>
               </div>
-              <img id="pe-image-preview" src="" alt="プレビュー" style="display:none; max-width:220px; max-height:130px; border-radius:6px; border:1px solid var(--border); margin-top:6px;">
-              <div class="row" style="margin-top:10px; justify-content:flex-end;">
-                <button type="button" class="btn btn-sub" style="padding:6px 12px; font-size:0.8rem;" onclick="togglePersonalEventForm(false)">キャンセル</button>
-                <button type="button" class="btn btn-plaza" style="padding:6px 14px; font-size:0.82rem;" onclick="createPersonalEvent()">この内容で追加する</button>
+
+              <div id="personal-event-form" class="personal-event-form-box" style="display:none;">
+                <strong style="font-size:0.9rem; color:#7ee0c3;">新しい個人イベント（サブイベント）を作成</strong>
+                <div class="row" style="margin-top:6px;">
+                  <div class="col">
+                    <label style="margin-top:0;">作成者（自分／読み込んだ他キャラ）</label>
+                    <select id="pe-creator-select"></select>
+                  </div>
+                  <div class="col">
+                    <label style="margin-top:0;">紐づくシナリオイベント（任意・なし可）</label>
+                    <select id="pe-parent-select"></select>
+                  </div>
+                </div>
+                <label>個人イベントタイトル</label>
+                <input type="text" id="pe-title-input" placeholder="例：焚き火のそばの小さな相談会">
+                <label>イベント内容</label>
+                <textarea id="pe-content-input" style="min-height:68px;" placeholder="イベントの内容や交流シチュエーションを記入してください（{name}などのタグも使えます）"></textarea>
+                <label>イベント画像（任意）</label>
+                <div class="row" style="align-items:center;">
+                  <input type="file" id="pe-image-file" accept="image/*" style="font-size:0.78rem; max-width:260px;" onchange="uploadPersonalEventFormImage(event)">
+                  <button type="button" class="btn btn-sub" style="padding:4px 10px; font-size:0.75rem;" onclick="clearPersonalEventFormImage()">画像をクリア</button>
+                </div>
+                <img id="pe-image-preview" src="" alt="プレビュー" style="display:none; max-width:220px; max-height:130px; border-radius:6px; border:1px solid var(--border); margin-top:6px;">
+                <div class="row" style="margin-top:10px; justify-content:flex-end;">
+                  <button type="button" class="btn btn-sub" style="padding:6px 12px; font-size:0.8rem;" onclick="togglePersonalEventForm(false)">キャンセル</button>
+                  <button type="button" class="btn btn-plaza" style="padding:6px 14px; font-size:0.82rem;" onclick="createPersonalEvent()">この内容で追加する</button>
+                </div>
+              </div>
+
+              <div id="personal-event-list-container"></div>
+            </div>
+          </div>
+
+          <!-- サブタブ4：Q & A -->
+          <div id="panel-qa" class="play-panel">
+            <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <span class="location-tag" id="qa-source-badge" style="margin:0;">対象：霧の遺跡と古びた扉</span>
+              <div class="row">
+                <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
+                  Q&amp;A JSON読込
+                  <input type="file" accept=".json" style="display:none;" onchange="importQAJSON(event)">
+                </label>
+                <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.78rem;" onclick="exportQAJSON()">Q&amp;A JSON書出</button>
               </div>
             </div>
-
-            <div id="personal-event-list-container"></div>
+            <div id="qa-list-container"></div>
           </div>
-        </div>
 
-        <!-- サブタブ4：Q & A -->
-        <div id="panel-qa" class="play-panel">
-          <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <span class="location-tag" id="qa-source-badge" style="margin:0;">対象：霧の遺跡と古びた扉</span>
-            <div class="row">
-              <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
-                Q&amp;A JSON読込
-                <input type="file" accept=".json" style="display:none;" onchange="importQAJSON(event)">
-              </label>
-              <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.78rem;" onclick="exportQAJSON()">Q&amp;A JSON書出</button>
+          <!-- サブタブ5：相関図 -->
+          <div id="panel-relation" class="play-panel">
+            <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <span class="hint">他人のキャラJSONを読み込むと相関図に追加され、詳細確認や関係性ラベル・メモの編集ができます。</span>
+              <div class="row">
+                <label class="btn btn-plaza" style="margin:0; padding:6px 12px; font-size:0.8rem; cursor:pointer;">
+                  他キャラJSON読込
+                  <input type="file" accept=".json" style="display:none;" onchange="importOtherCharacterJSON(event)">
+                </label>
+                <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.8rem;" onclick="addSampleGuestCharacter()">＋ サンプル同行者を追加</button>
+              </div>
             </div>
+            <div id="relation-list-container"></div>
           </div>
-          <div id="qa-list-container"></div>
-        </div>
-
-        <!-- サブタブ5：相関図 -->
-        <div id="panel-relation" class="play-panel">
-          <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <span class="hint">他人のキャラJSONを読み込むと相関図に追加され、詳細確認や関係性ラベル・メモの編集ができます。</span>
-            <div class="row">
-              <label class="btn btn-plaza" style="margin:0; padding:6px 12px; font-size:0.8rem; cursor:pointer;">
-                他キャラJSON読込
-                <input type="file" accept=".json" style="display:none;" onchange="importOtherCharacterJSON(event)">
-              </label>
-              <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.8rem;" onclick="addSampleGuestCharacter()">＋ サンプル同行者を追加</button>
-            </div>
-          </div>
-          <div id="relation-list-container"></div>
         </div>
       </div>
     </div>
@@ -1593,7 +1606,22 @@
 
   <!-- ==================== 2. キャラ設定画面 ==================== -->
   <section id="view-chara" class="view">
-    <div class="card">
+    <div id="chara-view-lock-gate" class="lock-banner" style="display:none;">
+      <div>
+        <strong>シナリオ閲覧ロック中</strong>
+        <span class="lock-badge">閲覧ロック</span>
+        <div class="hint" style="margin-top:2px;">このシナリオJSONは閲覧ロックされています。解除用PINを入力してください。</div>
+      </div>
+      <div class="row" style="margin-top:8px; align-items:flex-end;">
+        <div class="col" style="max-width:240px;">
+          <label style="margin-top:0;">閲覧ロック解除用PIN</label>
+          <input type="password" id="unlock-chara-view-pin-input" placeholder="PINを入力">
+        </div>
+        <button type="button" class="btn btn-success" onclick="unlockScenarioViewFromId('unlock-chara-view-pin-input')">閲覧ロックを解除する</button>
+      </div>
+    </div>
+
+    <div id="chara-content-wrapper" class="card">
       <h2>探索者プロフィール設定</h2>
       <p class="hint">設定した内容はブラウザ内に自動保存されます。本文中の <code>{name}</code>、<code>{firstPerson}</code>、<code>{secondPerson}</code>、<code>{thirdPerson}</code>、<code>{custom:項目名}</code> に反映されます。</p>
 
@@ -1640,22 +1668,11 @@
 
       <div id="cfg-custom-fields-area" style="margin-top:6px;"></div>
 
-      <div class="hint" id="cfg-stat-cap-hint" style="margin-top:12px;">ステータス合計最大値：15</div>
-      <div id="stat-inputs-area" class="row" style="margin-top:4px;">
-        <div class="col">
-          <label>筋力（1〜10）</label>
-          <input type="number" id="cfg-str" min="1" max="10" value="5" oninput="updateStatTotalIndicator()">
-        </div>
-        <div class="col">
-          <label>知力（1〜10）</label>
-          <input type="number" id="cfg-int" min="1" max="10" value="5" oninput="updateStatTotalIndicator()">
-        </div>
-        <div class="col">
-          <label>運（1〜10）</label>
-          <input type="number" id="cfg-luk" min="1" max="10" value="5" oninput="updateStatTotalIndicator()">
-        </div>
+      <div id="cfg-stat-section">
+        <div class="hint" id="cfg-stat-cap-hint" style="margin-top:12px;">ステータス合計最大値：15</div>
+        <div id="stat-inputs-area" class="row" style="margin-top:4px;"></div>
+        <div class="hint" id="cfg-stat-total-status" style="margin-top:4px;">現在の合計：15 / 上限：15</div>
       </div>
-      <div class="hint" id="cfg-stat-total-status" style="margin-top:4px;">現在の合計：15 / 上限：15</div>
 
       <h3>全身画像（立ち絵・全身イラスト）</h3>
       <p class="hint">プレイ中の右余白パネル（中央と被らない自動拡大）やスマホ表示に表示されます。</p>
@@ -1692,7 +1709,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div id="chara-other-card" class="card">
       <h2>読み込んだ他キャラデータ管理（関係性・メモ編集）</h2>
       <div class="row">
         <label class="btn btn-plaza" style="cursor:pointer;">
@@ -1722,9 +1739,9 @@
       <div id="scenario-lock-banner" class="lock-banner unlocked">
         <div class="row" style="justify-content:space-between; align-items:center;">
           <div>
-            <strong>シナリオ編集ロック状態</strong>
-            <span id="scenario-lock-badge" class="lock-badge open">編集可能</span>
-            <div class="hint" id="scenario-lock-desc" style="margin-top:2px;">ロックを有効にしてPINを設定すると、JSON読込後に他人がうっかり編集するのを防げます。</div>
+            <strong>シナリオJSON ロック設定（編集・閲覧）</strong>
+            <span id="scenario-lock-badge" class="lock-badge open">ロックなし</span>
+            <div class="hint" id="scenario-lock-desc" style="margin-top:2px;">書き出すシナリオJSONに編集ロック・閲覧ロックを設定できます。PINを設定すると読込後に解除PINが必要になります。</div>
           </div>
         </div>
         <div id="scenario-lock-owner-controls" class="row" style="margin-top:8px; align-items:flex-end;">
@@ -1734,6 +1751,12 @@
               書き出しJSONを編集ロックする
             </label>
           </div>
+          <div class="col" style="max-width:220px;">
+            <label style="margin-top:0;">
+              <input type="checkbox" id="ed-scenario-view-locked" onchange="toggleScenarioViewLockSetting(this.checked)">
+              書き出しJSONを閲覧ロックする
+            </label>
+          </div>
           <div class="col" style="max-width:240px;">
             <label style="margin-top:0;">解除用PIN（任意・空白ならPIN不要）</label>
             <input type="password" id="ed-scenario-pin" placeholder="例：1234" oninput="updateScenarioPin(this.value)">
@@ -1741,10 +1764,10 @@
         </div>
         <div id="scenario-unlock-controls" class="row" style="display:none; margin-top:8px; align-items:flex-end;">
           <div class="col" style="max-width:240px;">
-            <label style="margin-top:0;">ロック解除用PINを入力</label>
+            <label style="margin-top:0;">編集ロック解除用PINを入力</label>
             <input type="password" id="unlock-scenario-pin-input" placeholder="PINを入力">
           </div>
-          <button type="button" class="btn btn-success" onclick="unlockScenarioEdit()">ロックを解除する</button>
+          <button type="button" class="btn btn-success" onclick="unlockScenarioEdit()">編集ロックを解除する</button>
         </div>
       </div>
 
@@ -1791,27 +1814,28 @@
           </div>
 
           <div class="scene-editor-block" style="margin-top:14px; border-color: var(--success);">
-            <strong style="color:var(--success);">キャラ設定プリセット・ステータス合計最大値・カスタム項目</strong>
-            <div class="row" style="margin-top:4px;">
-              <div class="col">
-                <label>ステータス合計最大値（3〜30）</label>
-                <input type="number" id="ed-preset-max-total" min="3" max="30" value="15" onchange="updatePresetMaxTotal(this.value)">
-              </div>
-              <div class="col">
-                <label>初期 筋力</label>
-                <input type="number" id="ed-preset-str" min="1" max="10" value="5" onchange="updatePresetStat('str', this.value)">
-              </div>
-              <div class="col">
-                <label>初期 知力</label>
-                <input type="number" id="ed-preset-int" min="1" max="10" value="5" onchange="updatePresetStat('int', this.value)">
-              </div>
-              <div class="col">
-                <label>初期 運</label>
-                <input type="number" id="ed-preset-luk" min="1" max="10" value="5" onchange="updatePresetStat('luk', this.value)">
-              </div>
+            <strong style="color:var(--success);">キャラ設定プリセット・作成者ステータス項目・カスタム項目</strong>
+            <div style="margin-top:8px;">
+              <label style="margin-top:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+                <input type="checkbox" id="ed-preset-use-stats" checked onchange="togglePresetUseStats(this.checked)" style="width:auto; margin:0;">
+                <span>「ステータス」項目を使用する</span>
+              </label>
             </div>
 
-            <label style="margin-top:10px;">カスタム項目</label>
+            <div id="ed-preset-stats-block" style="margin-top:6px;">
+              <div class="row" style="align-items:flex-end;">
+                <div class="col" style="max-width:240px;">
+                  <label>ステータス合計最大値</label>
+                  <input type="number" id="ed-preset-max-total" min="1" max="999" value="15" onchange="updatePresetMaxTotal(this.value)">
+                </div>
+              </div>
+
+              <label style="margin-top:10px;">作成するステータス項目（自由に追加・編集可能）</label>
+              <div id="editor-stat-items-container"></div>
+              <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.8rem; margin-top:6px;" onclick="addEditorStatItem()">＋ ステータス項目を追加</button>
+            </div>
+
+            <label style="margin-top:14px;">カスタム項目（「ランダムで付与」にチェックを入れると、プレイヤーのキャラ作成時にランダム候補から付与・キャラ設定上でロック）</label>
             <div id="editor-custom-fields"></div>
             <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.8rem; margin-top:6px;" onclick="addEditorCustomField()">＋ カスタム項目を追加（例：役職）</button>
           </div>
@@ -1882,7 +1906,22 @@
 
   <!-- ==================== 4. Q&A作成タブ ==================== -->
   <section id="view-qa_editor" class="view">
-    <div class="card">
+    <div id="qa-editor-view-lock-gate" class="lock-banner" style="display:none;">
+      <div>
+        <strong>シナリオ閲覧ロック中</strong>
+        <span class="lock-badge">閲覧ロック</span>
+        <div class="hint" style="margin-top:2px;">このシナリオJSONは閲覧ロックされています。解除用PINを入力してください。</div>
+      </div>
+      <div class="row" style="margin-top:8px; align-items:flex-end;">
+        <div class="col" style="max-width:240px;">
+          <label style="margin-top:0;">閲覧ロック解除用PIN</label>
+          <input type="password" id="unlock-qa-view-pin-input" placeholder="PINを入力">
+        </div>
+        <button type="button" class="btn btn-success" onclick="unlockScenarioViewFromId('unlock-qa-view-pin-input')">閲覧ロックを解除する</button>
+      </div>
+    </div>
+
+    <div id="qa-editor-card-wrapper" class="card">
       <h2>Q &amp; A 作成・別JSON管理</h2>
       <div id="qa-lock-banner" class="lock-banner unlocked">
         <div class="row" style="justify-content:space-between; align-items:center;">
@@ -2011,6 +2050,12 @@ const DEFAULT_EXPR_DEFS = [
   { key: "angry", label: "怒り", img: makePlaceholderSVG("😠", "#4e2d35") }
 ];
 
+const DEFAULT_STAT_ITEMS = [
+  { key: "str", label: "筋力", defaultValue: 5, min: 1, max: 10 },
+  { key: "int", label: "知力", defaultValue: 5, min: 1, max: 10 },
+  { key: "luk", label: "運", defaultValue: 5, min: 1, max: 10 }
+];
+
 const DEFAULT_IMAGES = {
   npc: makePlaceholderSVG("🧑", "#344163"),
   object: makePlaceholderSVG("🔍", "#4f4428"),
@@ -2038,13 +2083,25 @@ const SAMPLE_SCENARIO = {
   detailImage: makeSceneArtSVG("霧の遺跡と古びた扉・詳細", "#2c3e59", "#182130", "SCENARIO INFO"),
   titleLogo: makeLogoSVG("霧の遺跡と古びた扉", "FOGGY RUINS & ANCIENT DOOR"),
   startScene: "scene_01",
-  lock: { locked: false, pinHash: "", pinHintPlain: "" },
+  lock: { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" },
   qaLock: { locked: false, pinHash: "", pinHintPlain: "" },
   charaPreset: {
+    useStats: true,
     maxStatTotal: 15,
+    statItems: [
+      { key: "str", label: "筋力", defaultValue: 5, min: 1, max: 10 },
+      { key: "int", label: "知力", defaultValue: 5, min: 1, max: 10 },
+      { key: "luk", label: "運", defaultValue: 5, min: 1, max: 10 }
+    ],
     stats: { str: 5, int: 5, luk: 5 },
     customFields: [
-      { label: "役職", defaultValue: "見習い探索者", hint: "例：探索者、記録係、護衛など" }
+      {
+        label: "役職",
+        defaultValue: "見習い探索者",
+        hint: "例：探索者、記録係、護衛など",
+        randomAssign: false,
+        randomPool: ["探索者", "記録係", "護衛", "古文書の研究員", "案内人"]
+      }
     ]
   },
   chapters: [
@@ -2242,6 +2299,7 @@ let charaData = {
   profile: "好奇心旺盛な探索者。古い遺跡や未知の遺物に惹かれがち。",
   stats: { str: 5, int: 5, luk: 5 },
   customValues: { "役職": "見習い探索者" },
+  lockedCustomFields: {},
   fullbodyImage: makeFullbodySVG("アレン", "#6c8cff", "🗡️"),
   expressions: DEFAULT_EXPR_DEFS.map(d => ({ ...d })),
   exportProfile: {
@@ -2270,6 +2328,61 @@ let activeEditorSubtab = "basic";
 let activeEditorChapterId = currentScenario.chapters[0].id;
 let selectedMapSpotIdx = 0;
 let selectedMapTargetKey = "";
+
+// ==================== ステータス項目＆カスタム項目ヘルパー ====================
+function isStatsEnabled() {
+  return !!(currentScenario && currentScenario.charaPreset && currentScenario.charaPreset.useStats !== false);
+}
+
+function getStatItems() {
+  const items = currentScenario && currentScenario.charaPreset && Array.isArray(currentScenario.charaPreset.statItems)
+    ? currentScenario.charaPreset.statItems
+    : [];
+  return items.length > 0 ? items : DEFAULT_STAT_ITEMS;
+}
+
+function getStatValue(statsObj, key, fallback = 5) {
+  if (statsObj && key in statsObj && statsObj[key] !== undefined && statsObj[key] !== null) {
+    return parseInt(statsObj[key], 10);
+  }
+  const item = getStatItems().find(it => it.key === key);
+  return item ? item.defaultValue : fallback;
+}
+
+function formatStatsSummary(statsObj) {
+  return getStatItems().map(it => {
+    const v = getStatValue(statsObj, it.key, it.defaultValue);
+    return `${it.label}:${v}`;
+  }).join(" / ");
+}
+
+function parseRandomPool(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map(s => String(s || "").trim()).filter(Boolean);
+  }
+  return String(raw || "")
+    .split(/[\n,、]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function pickRandomCustomValueForField(field) {
+  const pool = parseRandomPool(field.randomPool);
+  if (pool.length === 0) return field.defaultValue || "";
+  const idx = Math.floor(Math.random() * pool.length);
+  return pool[idx];
+}
+
+function isCustomFieldLockedForChara(label, targetChara = charaData) {
+  const presetFields = (currentScenario && currentScenario.charaPreset && Array.isArray(currentScenario.charaPreset.customFields))
+    ? currentScenario.charaPreset.customFields
+    : [];
+  const matchedPreset = presetFields.find(f => f.label === label);
+  if (matchedPreset && matchedPreset.randomAssign) {
+    return true;
+  }
+  return !!(targetChara && targetChara.lockedCustomFields && targetChara.lockedCustomFields[label]);
+}
 
 // ==================== X投稿用タグ＆ネタバレ防止章タグ整形・付与ヘルパー ====================
 function sanitizeHashtagPart(rawPart) {
@@ -2369,6 +2482,7 @@ function normalizeLockObj(raw) {
   const l = raw || {};
   return {
     locked: !!l.locked,
+    viewLocked: !!l.viewLocked,
     pinHash: String(l.pinHash || ""),
     pinHintPlain: String(l.pinHintPlain || "")
   };
@@ -2422,19 +2536,46 @@ function normalizeScenario(raw) {
   copy.qaLock = normalizeLockObj(copy.qaLock);
 
   const presetRaw = copy.charaPreset || {};
-  const presetStats = presetRaw.stats || {};
+  let statItems = [];
+  if (Array.isArray(presetRaw.statItems) && presetRaw.statItems.length > 0) {
+    statItems = presetRaw.statItems.map((it, idx) => {
+      const minV = clampNum(it.min, 0, 999, 1);
+      const maxV = Math.max(minV, clampNum(it.max, minV, 999, 10));
+      const defV = clampNum(it.defaultValue, minV, maxV, Math.min(maxV, Math.max(minV, 5)));
+      return {
+        key: String(it.key || ("stat_" + (idx + 1))).trim() || ("stat_" + (idx + 1)),
+        label: String(it.label || ("能力" + (idx + 1))).trim() || ("能力" + (idx + 1)),
+        defaultValue: defV,
+        min: minV,
+        max: maxV
+      };
+    });
+  } else {
+    const legacyStats = presetRaw.stats || {};
+    statItems = DEFAULT_STAT_ITEMS.map(d => ({
+      ...d,
+      defaultValue: clampNum(legacyStats[d.key], d.min, d.max, d.defaultValue)
+    }));
+  }
+
+  const statsMap = { ...(presetRaw.stats || {}) };
+  statItems.forEach(it => {
+    statsMap[it.key] = clampNum(statsMap[it.key], it.min, it.max, it.defaultValue);
+  });
+
+  const defaultMaxSum = statItems.reduce((acc, it) => acc + it.defaultValue, 0) || 15;
   copy.charaPreset = {
-    maxStatTotal: clampNum(presetRaw.maxStatTotal, 3, 30, 15),
-    stats: {
-      str: clampNum(presetStats.str, 1, 10, 5),
-      int: clampNum(presetStats.int, 1, 10, 5),
-      luk: clampNum(presetStats.luk, 1, 10, 5)
-    },
+    useStats: presetRaw.useStats !== undefined ? !!presetRaw.useStats : true,
+    maxStatTotal: clampNum(presetRaw.maxStatTotal, 1, 999, defaultMaxSum),
+    statItems,
+    stats: statsMap,
     customFields: Array.isArray(presetRaw.customFields)
       ? presetRaw.customFields.map(f => ({
           label: String(f.label || "").trim(),
           defaultValue: String(f.defaultValue || ""),
-          hint: String(f.hint || "")
+          hint: String(f.hint || ""),
+          randomAssign: !!f.randomAssign,
+          randomPool: parseRandomPool(f.randomPool)
         })).filter(f => f.label)
       : []
   };
@@ -2454,6 +2595,7 @@ function normalizeScenario(raw) {
     copy.npcs = [normalizeNPC({ id: "npc_01", roleType: "main", name: "案内人", profile: "遺跡の案内人。" }, 0)];
   }
 
+  const firstStatKey = statItems[0] ? statItems[0].key : "str";
   copy.scenes = Array.isArray(copy.scenes) && copy.scenes.length > 0 ? copy.scenes : [];
   copy.scenes.forEach(s => {
     s.image = s.image || "";
@@ -2476,8 +2618,8 @@ function normalizeScenario(raw) {
     s.choices = Array.isArray(s.choices) ? s.choices.map(ch => ({
       ...ch,
       useStatCheck: ch.useStatCheck !== undefined ? !!ch.useStatCheck : true,
-      statKey: ch.statKey || "str",
-      statMin: clampNum(ch.statMin, 1, 10, 5),
+      statKey: ch.statKey || firstStatKey,
+      statMin: clampNum(ch.statMin, 0, 999, 5),
       failScene: ch.failScene || ""
     })) : [];
   });
@@ -2586,8 +2728,36 @@ window.addEventListener("DOMContentLoaded", () => {
   switchTab("home");
 });
 
+function updateScenarioViewLockGates() {
+  const isViewLocked = !!(currentScenario && currentScenario.lock && currentScenario.lock.viewLocked);
+
+  const playGate = document.getElementById("scenario-view-lock-gate");
+  const playWrap = document.getElementById("play-content-wrapper");
+  if (playGate && playWrap) {
+    playGate.style.display = isViewLocked ? "block" : "none";
+    playWrap.style.display = isViewLocked ? "none" : "block";
+  }
+
+  const charaGate = document.getElementById("chara-view-lock-gate");
+  const charaCard = document.getElementById("chara-content-wrapper");
+  const charaOther = document.getElementById("chara-other-card");
+  if (charaGate && charaCard) {
+    charaGate.style.display = isViewLocked ? "block" : "none";
+    charaCard.style.display = isViewLocked ? "none" : "block";
+    if (charaOther) charaOther.style.display = isViewLocked ? "none" : "block";
+  }
+
+  const qaGate = document.getElementById("qa-editor-view-lock-gate");
+  const qaCard = document.getElementById("qa-editor-card-wrapper");
+  if (qaGate && qaCard) {
+    qaGate.style.display = isViewLocked ? "block" : "none";
+    qaCard.style.display = isViewLocked ? "none" : "block";
+  }
+}
+
 function updateTopbarAndRailVisibility() {
-  const isPlayingGame = (activeTabName === "play" && activePlayStage === "game");
+  const isViewLocked = !!(currentScenario && currentScenario.lock && currentScenario.lock.viewLocked);
+  const isPlayingGame = (activeTabName === "play" && activePlayStage === "game" && !isViewLocked);
   const topLogo = document.getElementById("topbar-logo-img");
   const topTitle = document.getElementById("topbar-scenario-title");
   const rail = document.getElementById("right-fullbody-rail");
@@ -2637,6 +2807,7 @@ function switchTab(tabName) {
   const topBar = document.getElementById("top-global-bar");
   const floatingTopBtn = document.getElementById("floating-top-btn");
   const playSubnav = document.getElementById("play-top-subnav");
+  const isViewLocked = !!(currentScenario && currentScenario.lock && currentScenario.lock.viewLocked);
 
   if (tabName === "home") {
     topBar.style.display = "none";
@@ -2651,7 +2822,7 @@ function switchTab(tabName) {
       if (btn) btn.classList.toggle("active", k === tabName);
     });
     if (playSubnav) {
-      playSubnav.style.display = (tabName === "play" && activePlayStage === "game") ? "flex" : "none";
+      playSubnav.style.display = (tabName === "play" && activePlayStage === "game" && !isViewLocked) ? "flex" : "none";
     }
   }
 
@@ -2659,9 +2830,12 @@ function switchTab(tabName) {
   const targetView = document.getElementById("view-" + tabName);
   if (targetView) targetView.classList.add("active");
 
+  updateScenarioViewLockGates();
+
   if (tabName === "play") setPlayStage(activePlayStage || "entry");
   if (tabName === "chara") {
     renderCustomFieldsInCharaForm();
+    renderStatInputsInCharaForm();
     renderFullbodyPreview();
     renderExpressionGrid();
     renderExportProfileEditor();
@@ -2694,9 +2868,10 @@ function setPlayStage(stageName) {
     if (el) el.classList.toggle("active", st === stageName);
   });
 
+  const isViewLocked = !!(currentScenario && currentScenario.lock && currentScenario.lock.viewLocked);
   const playSubnav = document.getElementById("play-top-subnav");
   if (playSubnav) {
-    playSubnav.style.display = (activeTabName === "play" && stageName === "game") ? "flex" : "none";
+    playSubnav.style.display = (activeTabName === "play" && stageName === "game" && !isViewLocked) ? "flex" : "none";
   }
 
   const scenTitleEl = document.getElementById("play-scenario-title");
@@ -2763,7 +2938,7 @@ function updateHomeSummary() {
 
 // ==================== 「最初から」→「キャラを作成」＆「つづきから」→「キャラを選択」 ====================
 function prepareNewCharacterCreationForm() {
-  const preset = currentScenario.charaPreset || { maxStatTotal: 15, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
+  const preset = currentScenario.charaPreset || { useStats: true, maxStatTotal: 15, statItems: DEFAULT_STAT_ITEMS, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
   document.getElementById("create-cfg-name").value = "";
   document.getElementById("create-cfg-gender").value = "男性";
   document.getElementById("create-cfg-age").value = "18歳";
@@ -2772,31 +2947,59 @@ function prepareNewCharacterCreationForm() {
   document.getElementById("create-cfg-second").value = "お前";
   document.getElementById("create-cfg-third").value = "あいつ";
   document.getElementById("create-cfg-profile").value = "";
-  document.getElementById("create-cfg-str").value = preset.stats.str;
-  document.getElementById("create-cfg-int").value = preset.stats.int;
-  document.getElementById("create-cfg-luk").value = preset.stats.luk;
 
   const cfArea = document.getElementById("create-custom-fields-area");
   const fields = preset.customFields || [];
   if (fields.length > 0) {
-    cfArea.innerHTML = `<div class="row">` + fields.map((f, idx) => `
-      <div class="col">
-        <label>${escapeHTML(f.label)}</label>
-        <input type="text" class="create-custom-input" data-custom-label="${escapeAttr(f.label)}" id="create-custom-${idx}" value="${escapeAttr(f.defaultValue || '')}" placeholder="${escapeAttr(f.hint || '')}">
-      </div>
-    `).join("") + `</div>`;
+    cfArea.innerHTML = `<div class="row">` + fields.map((f, idx) => {
+      const inpId = `create-custom-${idx}`;
+      const isRandomLocked = !!f.randomAssign;
+      const val = isRandomLocked
+        ? pickRandomCustomValueForField(f)
+        : ((charaData.customValues && f.label in charaData.customValues)
+            ? charaData.customValues[f.label]
+            : (f.defaultValue || ""));
+      return `
+        <div class="col">
+          <label style="margin-top:10px;">${escapeHTML(f.label)}${isRandomLocked ? ` <span style="color:var(--gold); font-size:0.75rem;">（ランダム付与・ロック）</span>` : ""}</label>
+          <input type="text" class="create-custom-input" data-custom-label="${escapeAttr(f.label)}" data-random-locked="${isRandomLocked ? "1" : "0"}" id="${inpId}" value="${escapeAttr(val)}" placeholder="${escapeAttr(f.hint || '')}" ${isRandomLocked ? "disabled" : ""}>
+        </div>
+      `;
+    }).join("") + `</div>`;
   } else {
     cfArea.innerHTML = "";
+  }
+
+  const statArea = document.getElementById("create-stat-inputs-area");
+  if (statArea) {
+    statArea.innerHTML = getStatItems().map(it => `
+      <div class="col">
+        <label>${escapeHTML(it.label)}（${it.min}〜${it.max}）</label>
+        <input type="number" class="create-stat-input" data-stat-key="${escapeAttr(it.key)}" min="${it.min}" max="${it.max}" value="${it.defaultValue}" oninput="updateCreateStatTotal()">
+      </div>
+    `).join("");
   }
   updateCreateStatTotal();
 }
 
+function readCreateStatsFromDOM() {
+  const result = {};
+  getStatItems().forEach(it => {
+    const inp = document.querySelector(`.create-stat-input[data-stat-key="${CSS.escape(it.key)}"]`);
+    result[it.key] = inp ? clampNum(inp.value, it.min, it.max, it.defaultValue) : it.defaultValue;
+  });
+  return result;
+}
+
 function updateCreateStatTotal() {
+  const statSec = document.getElementById("create-stat-section");
+  const enabled = isStatsEnabled();
+  if (statSec) statSec.style.display = enabled ? "block" : "none";
+  if (!enabled) return;
+
   const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
-  const s = clampNum(document.getElementById("create-cfg-str").value, 1, 10, 5);
-  const i = clampNum(document.getElementById("create-cfg-int").value, 1, 10, 5);
-  const l = clampNum(document.getElementById("create-cfg-luk").value, 1, 10, 5);
-  const total = s + i + l;
+  const vals = readCreateStatsFromDOM();
+  const total = Object.values(vals).reduce((a, b) => a + b, 0);
 
   document.getElementById("create-stat-cap-hint").textContent = `ステータス合計最大値：${maxTotal}`;
   const statusEl = document.getElementById("create-stat-total-status");
@@ -2810,20 +3013,29 @@ function updateCreateStatTotal() {
 }
 
 function confirmNewCharacterAndStart() {
-  const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
-  const s = clampNum(document.getElementById("create-cfg-str").value, 1, 10, 5);
-  const i = clampNum(document.getElementById("create-cfg-int").value, 1, 10, 5);
-  const l = clampNum(document.getElementById("create-cfg-luk").value, 1, 10, 5);
-  if (s + i + l > maxTotal) {
-    alert(`ステータスの合計（${s + i + l}）がシナリオの合計最大値（${maxTotal}）を超えています。調整してください。`);
-    return;
+  const statsVals = readCreateStatsFromDOM();
+  if (isStatsEnabled()) {
+    const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
+    const total = Object.values(statsVals).reduce((a, b) => a + b, 0);
+    if (total > maxTotal) {
+      alert(`ステータスの合計（${total}）がシナリオの合計最大値（${maxTotal}）を超えています。調整してください。`);
+      return;
+    }
   }
 
   const name = document.getElementById("create-cfg-name").value.trim() || "名無しの探索者";
   const customValues = { ...(charaData.customValues || {}) };
+  const lockedCustomFields = {};
+
   document.querySelectorAll(".create-custom-input").forEach(inp => {
     const lbl = inp.getAttribute("data-custom-label");
-    if (lbl) customValues[lbl] = inp.value;
+    const isLocked = inp.getAttribute("data-random-locked") === "1";
+    if (lbl) {
+      customValues[lbl] = inp.value;
+      if (isLocked) {
+        lockedCustomFields[lbl] = true;
+      }
+    }
   });
 
   charaData = {
@@ -2836,8 +3048,9 @@ function confirmNewCharacterAndStart() {
     secondPerson: document.getElementById("create-cfg-second").value.trim() || "あなた",
     thirdPerson: document.getElementById("create-cfg-third").value.trim() || "あの人",
     profile: document.getElementById("create-cfg-profile").value || "",
-    stats: { str: s, int: i, luk: l },
+    stats: statsVals,
     customValues,
+    lockedCustomFields,
     fullbodyImage: makeFullbodySVG(name, "#6c8cff", "🗡️"),
     expressions: DEFAULT_EXPR_DEFS.map(d => ({ ...d })),
     exportProfile: {
@@ -2920,6 +3133,8 @@ function renderSavedCharacterSelectList() {
     upsertSavedCharacterSlot(charaData);
   }
 
+  const showStats = isStatsEnabled();
+
   container.innerHTML = savedCharacters.map((sc, idx) => {
     let sceneLabel = "第1章（開始前）";
     try {
@@ -2934,13 +3149,13 @@ function renderSavedCharacterSelectList() {
     } catch (e) {}
 
     const isCurrent = sc.id === charaData.id;
-    const st = sc.stats || { str: 5, int: 5, luk: 5 };
+    const statPart = showStats ? `${formatStatsSummary(sc.stats)} ／ ` : "";
     return `
       <div class="chara-select-card ${isCurrent ? "active-slot" : ""}">
         <div>
           <strong>${escapeHTML(sc.name)}</strong>
           <span class="hint">（${escapeHTML(sc.gender || "不明")}・${escapeHTML(sc.age || "不明")}・一人称:${escapeHTML(sc.firstPerson || "私")}）</span>
-          <div class="hint" style="margin-top:2px;">筋力:${st.str} / 知力:${st.int} / 運:${st.luk} ／ 進行：${escapeHTML(sceneLabel)}</div>
+          <div class="hint" style="margin-top:2px;">${escapeHTML(statPart)}進行：${escapeHTML(sceneLabel)}</div>
         </div>
         <div class="row">
           <button type="button" class="btn btn-success" style="padding:7px 12px; font-size:0.82rem;" onclick="selectSavedCharacterAndContinue(${idx})">このキャラで続きから</button>
@@ -3060,6 +3275,7 @@ function loadCharaFromStorage() {
         profile: parsed.profile !== undefined ? String(parsed.profile) : charaData.profile,
         stats: { ...charaData.stats, ...(parsed.stats || {}) },
         customValues: { ...charaData.customValues, ...(parsed.customValues || {}) },
+        lockedCustomFields: (parsed.lockedCustomFields && typeof parsed.lockedCustomFields === "object") ? { ...parsed.lockedCustomFields } : {},
         fullbodyImage: parsed.fullbodyImage || charaData.fullbodyImage,
         expressions: normalizeExpressions(parsed.expressions, parsed.images),
         exportProfile: {
@@ -3103,20 +3319,38 @@ function loadCharaFromStorage() {
 function applyScenarioCharaPreset(scenario) {
   const preset = scenario.charaPreset;
   if (!preset) return;
-  if (preset.stats) {
-    charaData.stats = {
-      str: clampNum(preset.stats.str, 1, 10, charaData.stats.str),
-      int: clampNum(preset.stats.int, 1, 10, charaData.stats.int),
-      luk: clampNum(preset.stats.luk, 1, 10, charaData.stats.luk)
-    };
-  }
+  const items = Array.isArray(preset.statItems) && preset.statItems.length > 0 ? preset.statItems : DEFAULT_STAT_ITEMS;
+  const nextStats = { ...(charaData.stats || {}) };
+  items.forEach(it => {
+    const baseVal = (preset.stats && it.key in preset.stats) ? preset.stats[it.key] : it.defaultValue;
+    nextStats[it.key] = clampNum(baseVal, it.min, it.max, it.defaultValue);
+  });
+  charaData.stats = nextStats;
+
+  const nextLocked = { ...(charaData.lockedCustomFields || {}) };
   if (Array.isArray(preset.customFields)) {
     preset.customFields.forEach(f => {
-      if (f.label && !(f.label in charaData.customValues)) {
-        charaData.customValues[f.label] = f.defaultValue || "";
+      if (!f.label) return;
+      if (f.randomAssign) {
+        const picked = pickRandomCustomValueForField(f);
+        if (picked) {
+          charaData.customValues[f.label] = picked;
+        } else if (!(f.label in charaData.customValues)) {
+          charaData.customValues[f.label] = f.defaultValue || "";
+        }
+        nextLocked[f.label] = true;
+      } else {
+        delete nextLocked[f.label];
+        if (!(f.label in charaData.customValues)) {
+          charaData.customValues[f.label] = f.defaultValue || "";
+        }
       }
     });
   }
+  charaData.lockedCustomFields = nextLocked;
+
+  upsertSavedCharacterSlot(charaData);
+  persistCharaAndSlots();
 }
 
 function getExprByKey(key, exprList) {
@@ -3194,11 +3428,7 @@ function normalizeGuestCharacter(c) {
     secondPerson: String(c.secondPerson || "あなた").trim(),
     thirdPerson: String(c.thirdPerson || "あの人").trim(),
     profile: String(c.profile || "").trim(),
-    stats: c.stats ? {
-      str: clampNum(c.stats.str, 1, 10, 5),
-      int: clampNum(c.stats.int, 1, 10, 5),
-      luk: clampNum(c.stats.luk, 1, 10, 5)
-    } : null,
+    stats: (c.stats && typeof c.stats === "object") ? { ...c.stats } : null,
     relationToMain: String(c.relationToMain || "交流した探索者").trim(),
     memo: String(c.memo || "").trim(),
     desiredSpots,
@@ -3230,8 +3460,8 @@ function renderCustomFieldsInCharaForm() {
   const extraLabels = Object.keys(charaData.customValues || {}).filter(k => !knownLabels.has(k));
 
   const combined = [
-    ...fields.map(f => ({ label: f.label, defaultVal: f.defaultValue, hint: f.hint })),
-    ...extraLabels.map(k => ({ label: k, defaultVal: charaData.customValues[k], hint: "保存済みのカスタム項目" }))
+    ...fields.map(f => ({ label: f.label, defaultVal: f.defaultValue, hint: f.hint, randomAssign: !!f.randomAssign })),
+    ...extraLabels.map(k => ({ label: k, defaultVal: charaData.customValues[k], hint: "保存済みのカスタム項目", randomAssign: false }))
   ];
 
   if (combined.length === 0) {
@@ -3244,10 +3474,12 @@ function renderCustomFieldsInCharaForm() {
     const val = (charaData.customValues && item.label in charaData.customValues)
       ? charaData.customValues[item.label]
       : item.defaultVal;
+    const inpId = `cfg-custom-${idx}`;
+    const locked = isCustomFieldLockedForChara(item.label, charaData);
     html += `
       <div class="col">
-        <label>${escapeHTML(item.label)} <span class="hint">（<code>{custom:${escapeHTML(item.label)}}</code>）</span></label>
-        <input type="text" class="cfg-custom-input" data-custom-label="${escapeAttr(item.label)}" id="cfg-custom-${idx}" value="${escapeAttr(val || '')}" placeholder="${escapeAttr(item.hint || item.defaultVal || '')}">
+        <label style="margin-top:10px;">${escapeHTML(item.label)} <span class="hint">（<code>{custom:${escapeHTML(item.label)}}</code>）</span>${locked ? ` <span style="color:var(--gold); font-size:0.75rem;">（ロック中）</span>` : ""}</label>
+        <input type="text" class="cfg-custom-input" data-custom-label="${escapeAttr(item.label)}" id="${inpId}" value="${escapeAttr(val || '')}" placeholder="${escapeAttr(item.hint || item.defaultVal || '')}" ${locked ? "disabled" : ""}>
       </div>
     `;
   });
@@ -3258,17 +3490,45 @@ function renderCustomFieldsInCharaForm() {
 function readCustomValuesFromDOM() {
   const inputs = document.querySelectorAll(".cfg-custom-input");
   inputs.forEach(inp => {
+    if (inp.disabled) return;
     const lbl = inp.getAttribute("data-custom-label");
     if (lbl) charaData.customValues[lbl] = inp.value;
   });
 }
 
+function renderStatInputsInCharaForm() {
+  const area = document.getElementById("stat-inputs-area");
+  if (!area) return;
+  const items = getStatItems();
+  area.innerHTML = items.map(it => {
+    const curVal = clampNum(getStatValue(charaData.stats, it.key, it.defaultValue), it.min, it.max, it.defaultValue);
+    return `
+      <div class="col">
+        <label>${escapeHTML(it.label)}（${it.min}〜${it.max}）</label>
+        <input type="number" class="cfg-stat-input" data-stat-key="${escapeAttr(it.key)}" min="${it.min}" max="${it.max}" value="${curVal}" oninput="updateStatTotalIndicator()">
+      </div>
+    `;
+  }).join("");
+}
+
+function readCfgStatsFromDOM() {
+  const res = { ...(charaData.stats || {}) };
+  getStatItems().forEach(it => {
+    const inp = document.querySelector(`.cfg-stat-input[data-stat-key="${CSS.escape(it.key)}"]`);
+    res[it.key] = inp ? clampNum(inp.value, it.min, it.max, it.defaultValue) : clampNum(getStatValue(res, it.key, it.defaultValue), it.min, it.max, it.defaultValue);
+  });
+  return res;
+}
+
 function updateStatTotalIndicator() {
+  const statSec = document.getElementById("cfg-stat-section");
+  const enabled = isStatsEnabled();
+  if (statSec) statSec.style.display = enabled ? "block" : "none";
+  if (!enabled) return;
+
   const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
-  const s = clampNum(document.getElementById("cfg-str").value, 1, 10, 5);
-  const i = clampNum(document.getElementById("cfg-int").value, 1, 10, 5);
-  const l = clampNum(document.getElementById("cfg-luk").value, 1, 10, 5);
-  const total = s + i + l;
+  const vals = readCfgStatsFromDOM();
+  const total = getStatItems().reduce((sum, it) => sum + (vals[it.key] || 0), 0);
 
   const capEl = document.getElementById("cfg-stat-cap-hint");
   const statusEl = document.getElementById("cfg-stat-total-status");
@@ -3486,11 +3746,9 @@ function syncCharaForm() {
   document.getElementById("cfg-second").value = charaData.secondPerson;
   document.getElementById("cfg-third").value = charaData.thirdPerson;
   document.getElementById("cfg-profile").value = charaData.profile || "";
-  document.getElementById("cfg-str").value = charaData.stats.str;
-  document.getElementById("cfg-int").value = charaData.stats.int;
-  document.getElementById("cfg-luk").value = charaData.stats.luk;
 
   renderCustomFieldsInCharaForm();
+  renderStatInputsInCharaForm();
   renderFullbodyPreview();
   renderExpressionGrid();
   renderExportProfileEditor();
@@ -3522,24 +3780,21 @@ function syncCharaDataFromFormIfPresent() {
   charaData.secondPerson = document.getElementById("cfg-second").value.trim() || charaData.secondPerson;
   charaData.thirdPerson = document.getElementById("cfg-third").value.trim() || charaData.thirdPerson;
   charaData.profile = document.getElementById("cfg-profile").value;
-  charaData.stats = {
-    str: clampNum(document.getElementById("cfg-str").value, 1, 10, charaData.stats.str),
-    int: clampNum(document.getElementById("cfg-int").value, 1, 10, charaData.stats.int),
-    luk: clampNum(document.getElementById("cfg-luk").value, 1, 10, charaData.stats.luk)
-  };
+  charaData.stats = readCfgStatsFromDOM();
   if (document.getElementById("cfg-desired-spots-box")) {
     charaData.exportProfile = collectExportProfileFromForm();
   }
 }
 
 function saveCharaSettings() {
-  const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
-  const s = clampNum(document.getElementById("cfg-str").value, 1, 10, 5);
-  const i = clampNum(document.getElementById("cfg-int").value, 1, 10, 5);
-  const l = clampNum(document.getElementById("cfg-luk").value, 1, 10, 5);
-  if (s + i + l > maxTotal) {
-    alert(`ステータスの合計（${s + i + l}）がシナリオの合計最大値（${maxTotal}）を超えています。調整してください。`);
-    return;
+  const statsVals = readCfgStatsFromDOM();
+  if (isStatsEnabled()) {
+    const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
+    const total = getStatItems().reduce((sum, it) => sum + (statsVals[it.key] || 0), 0);
+    if (total > maxTotal) {
+      alert(`ステータスの合計（${total}）がシナリオの合計最大値（${maxTotal}）を超えています。調整してください。`);
+      return;
+    }
   }
 
   readCustomValuesFromDOM();
@@ -3551,7 +3806,7 @@ function saveCharaSettings() {
   charaData.secondPerson = document.getElementById("cfg-second").value.trim() || "あなた";
   charaData.thirdPerson = document.getElementById("cfg-third").value.trim() || "あの人";
   charaData.profile = document.getElementById("cfg-profile").value;
-  charaData.stats = { str: s, int: i, luk: l };
+  charaData.stats = statsVals;
   charaData.exportProfile = collectExportProfileFromForm();
 
   upsertSavedCharacterSlot(charaData);
@@ -3589,10 +3844,11 @@ function exportCharacterJSON() {
     thirdPerson: document.getElementById("cfg-third").value.trim() || charaData.thirdPerson,
     profile: document.getElementById("cfg-profile").value,
     customValues: { ...charaData.customValues },
+    lockedCustomFields: { ...(charaData.lockedCustomFields || {}) },
     fullbodyImage: charaData.fullbodyImage || "",
     desiredSpots: exp.desiredSpots,
     mapComments: exp.mapComments,
-    stats: { ...charaData.stats },
+    stats: isStatsEnabled() ? readCfgStatsFromDOM() : null,
     expressions: charaData.expressions.map(e => ({ key: e.key, label: e.label, img: e.img })),
     images: { normal: normalObj.img }
   };
@@ -3605,7 +3861,7 @@ function exportCharacterJSON() {
   URL.revokeObjectURL(url);
 }
 
-// ==================== プレイデータ書き出し／読込（現在地ステータスも同梱） ====================
+// ==================== プレイデータ書き出し／読込 ====================
 function exportPlayDataJSON() {
   try {
     syncCharaDataFromFormIfPresent();
@@ -3670,6 +3926,7 @@ function importPlayDataJSON(event) {
           ...data.charaData,
           stats: { ...charaData.stats, ...(data.charaData.stats || {}) },
           customValues: { ...charaData.customValues, ...(data.charaData.customValues || {}) },
+          lockedCustomFields: (data.charaData.lockedCustomFields && typeof data.charaData.lockedCustomFields === "object") ? { ...data.charaData.lockedCustomFields } : {},
           expressions: normalizeExpressions(data.charaData.expressions, data.charaData.images)
         };
       } else if (savedCharacters.length > 0) {
@@ -3837,9 +4094,10 @@ function saveOtherCharacterEdit(id, prefix, statusElementId) {
 }
 
 function buildGuestDetailBlockHTML(ch) {
-  const statsText = ch.stats
-    ? `筋力:${ch.stats.str} / 知力:${ch.stats.int} / 運:${ch.stats.luk}`
-    : "未設定";
+  const showStats = isStatsEnabled();
+  const statsText = showStats
+    ? (ch.stats ? formatStatsSummary(ch.stats) : "未設定")
+    : "";
   const spotsText = (ch.desiredSpots && ch.desiredSpots.length > 0)
     ? ch.desiredSpots.join("、")
     : "全エリア";
@@ -3857,7 +4115,7 @@ function buildGuestDetailBlockHTML(ch) {
         <div style="flex:1; min-width:180px;">
           <div><strong>性別：</strong>${escapeHTML(ch.gender || "不明")} ／ <strong>年齢：</strong>${escapeHTML(ch.age || "不明")} ／ <strong>身長：</strong>${escapeHTML(ch.height || "不明")}</div>
           <div style="margin-top:2px;"><strong>一人称：</strong>${escapeHTML(ch.firstPerson)} ／ <strong>二人称：</strong>${escapeHTML(ch.secondPerson)} ／ <strong>三人称：</strong>${escapeHTML(ch.thirdPerson)}</div>
-          <div style="margin-top:2px;"><strong>ステータス：</strong>${escapeHTML(statsText)}</div>
+          ${showStats ? `<div style="margin-top:2px;"><strong>ステータス：</strong>${escapeHTML(statsText)}</div>` : ""}
           <div style="margin-top:2px;"><strong>希望出現エリア：</strong>${escapeHTML(spotsText)}</div>
           ${ch.profile ? `<div style="margin-top:4px; white-space:pre-wrap;"><strong>プロフィール：</strong>${escapeHTML(ch.profile)}</div>` : `<div style="margin-top:4px;" class="hint">プロフィール：未設定</div>`}
         </div>
@@ -3909,10 +4167,19 @@ function clampNum(val, min, max, fallback) {
 function updateHUD() {
   document.getElementById("hud-chara-name").textContent = charaData.name;
   document.getElementById("hud-first-person").textContent = charaData.firstPerson;
-  const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
-  const curTotal = (charaData.stats.str || 0) + (charaData.stats.int || 0) + (charaData.stats.luk || 0);
-  document.getElementById("hud-stats").textContent =
-    `筋力:${charaData.stats.str} / 知力:${charaData.stats.int} / 運:${charaData.stats.luk}（計${curTotal}/${maxTotal}）`;
+  const statsEl = document.getElementById("hud-stats");
+  if (statsEl) {
+    if (isStatsEnabled()) {
+      statsEl.style.display = "inline";
+      const items = getStatItems();
+      const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
+      const curTotal = items.reduce((sum, it) => sum + (parseInt(getStatValue(charaData.stats, it.key, it.defaultValue), 10) || 0), 0);
+      statsEl.textContent = `${formatStatsSummary(charaData.stats)}（計${curTotal}/${maxTotal}）`;
+    } else {
+      statsEl.style.display = "none";
+      statsEl.textContent = "";
+    }
+  }
   updateNowStatusBar();
   updateTopbarAndRailVisibility();
 }
@@ -3943,6 +4210,7 @@ function startScenario(scenario, applyPreset = true, restoreProgress = false) {
   renderExportProfileEditor();
   updateStatTotalIndicator();
   updateHUD();
+  updateScenarioViewLockGates();
 
   document.getElementById("play-scenario-title").textContent = currentScenario.title;
   document.getElementById("play-scenario-author").textContent = "作：" + currentScenario.author;
@@ -4231,6 +4499,9 @@ function renderScene() {
     return;
   }
 
+  const statsActive = isStatsEnabled();
+  const statItems = getStatItems();
+
   scene.choices.forEach(ch => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -4242,11 +4513,12 @@ function renderScene() {
 
     const condSpan = document.createElement("span");
     condSpan.className = "choice-cond";
-    if (ch.useStatCheck) {
-      const statNames = { str: "筋力", int: "知力", luk: "運" };
-      condSpan.textContent = `※ステータス判定（${statNames[ch.statKey] || ch.statKey} ${ch.statMin}以上で成功）`;
+    if (statsActive && ch.useStatCheck) {
+      const matchedStat = statItems.find(it => it.key === ch.statKey);
+      const statLabel = matchedStat ? matchedStat.label : ch.statKey;
+      condSpan.textContent = `※ステータス判定（${statLabel} ${ch.statMin}以上で成功）`;
     } else {
-      condSpan.textContent = "※判定なし（そのまま進行）";
+      condSpan.textContent = "※そのまま進行";
     }
     btn.appendChild(condSpan);
 
@@ -4797,8 +5069,10 @@ function renderRelationTab() {
 
 function handleChoice(choice) {
   playHistory.push(currentSceneId);
-  if (choice.useStatCheck) {
-    const val = charaData.stats[choice.statKey] || 0;
+  if (isStatsEnabled() && choice.useStatCheck) {
+    const matchedItem = getStatItems().find(it => it.key === choice.statKey);
+    const fallbackVal = matchedItem ? matchedItem.defaultValue : 0;
+    const val = parseInt(getStatValue(charaData.stats, choice.statKey, fallbackVal), 10) || 0;
     currentSceneId = val >= (choice.statMin || 0) ? choice.nextScene : (choice.failScene || choice.nextScene);
   } else {
     currentSceneId = choice.nextScene;
@@ -4817,14 +5091,19 @@ function copyResultLog() {
   });
 }
 
-// ==================== ロック制御（シナリオ＆Q&A） ====================
+// ==================== ロック制御（シナリオJSON書き出し専用閲覧ロック・編集ロック・Q&A） ====================
 function toggleScenarioLockSetting(checked) {
-  if (!currentScenario.lock) currentScenario.lock = { locked: false, pinHash: "", pinHintPlain: "" };
+  if (!currentScenario.lock) currentScenario.lock = { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
   currentScenario.lock.locked = !!checked;
   renderScenarioLockUI();
 }
+function toggleScenarioViewLockSetting(checked) {
+  if (!currentScenario.lock) currentScenario.lock = { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
+  currentScenario.lock.viewLocked = !!checked;
+  renderScenarioLockUI();
+}
 function updateScenarioPin(val) {
-  if (!currentScenario.lock) currentScenario.lock = { locked: false, pinHash: "", pinHintPlain: "" };
+  if (!currentScenario.lock) currentScenario.lock = { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
   currentScenario.lock.pinHintPlain = val;
   currentScenario.lock.pinHash = val ? hashPinSimple(val) : "";
 }
@@ -4841,29 +5120,63 @@ function unlockScenarioEdit() {
     alert("PINが一致しません。");
   }
 }
+function unlockScenarioViewFromId(inputId) {
+  const lock = currentScenario.lock || { viewLocked: false, pinHash: "" };
+  const input = document.getElementById(inputId);
+  const entered = input ? input.value : "";
+  if (!lock.pinHash || hashPinSimple(entered) === lock.pinHash) {
+    lock.viewLocked = false;
+    if (input) input.value = "";
+    updateScenarioViewLockGates();
+    renderScenarioLockUI();
+    setPlayStage(activePlayStage || "entry");
+    updateTopbarAndRailVisibility();
+    alert("シナリオの閲覧ロックを解除しました。");
+  } else {
+    alert("PINが一致しません。");
+  }
+}
+function unlockScenarioView() {
+  unlockScenarioViewFromId("unlock-view-pin-input");
+}
 function renderScenarioLockUI() {
-  const lock = currentScenario.lock || { locked: false, pinHash: "", pinHintPlain: "" };
-  const isLocked = !!lock.locked;
+  const lock = currentScenario.lock || { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
+  const isEditLocked = !!lock.locked;
+  const isViewLocked = !!lock.viewLocked;
   const banner = document.getElementById("scenario-lock-banner");
   const badge = document.getElementById("scenario-lock-badge");
   const desc = document.getElementById("scenario-lock-desc");
   const ownerCtrl = document.getElementById("scenario-lock-owner-controls");
   const unlockCtrl = document.getElementById("scenario-unlock-controls");
   const fieldset = document.getElementById("scenario-editor-fieldset");
-  const chk = document.getElementById("ed-scenario-locked");
+  const chkEdit = document.getElementById("ed-scenario-locked");
+  const chkView = document.getElementById("ed-scenario-view-locked");
   const pinInp = document.getElementById("ed-scenario-pin");
   if (!banner) return;
-  banner.classList.toggle("unlocked", !isLocked);
-  badge.classList.toggle("open", !isLocked);
-  badge.textContent = isLocked ? "ロック中（閲覧・テストのみ）" : "編集可能";
-  desc.textContent = isLocked
-    ? "このシナリオJSONは編集ロックされています。編集するには解除用PINを入力してください。"
-    : "ロックを有効にしてPINを設定すると、JSON読込後に他人がうっかり編集するのを防げます。";
-  ownerCtrl.style.display = isLocked ? "none" : "flex";
-  unlockCtrl.style.display = isLocked ? "flex" : "none";
-  if (fieldset) fieldset.disabled = isLocked;
-  if (chk) chk.checked = isLocked;
-  if (pinInp && !isLocked) pinInp.value = lock.pinHintPlain || "";
+
+  const anyLocked = isEditLocked || isViewLocked;
+  banner.classList.toggle("unlocked", !anyLocked);
+  badge.classList.toggle("open", !anyLocked);
+
+  if (isEditLocked && isViewLocked) {
+    badge.textContent = "編集ロック・閲覧ロック中";
+  } else if (isViewLocked) {
+    badge.textContent = "JSON閲覧ロック予定";
+  } else if (isEditLocked) {
+    badge.textContent = "編集ロック中";
+  } else {
+    badge.textContent = "ロックなし";
+  }
+
+  desc.textContent = isEditLocked
+    ? "このシナリオは編集ロックされています。編集するには解除用PINを入力してください。"
+    : "書き出すシナリオJSONに編集ロック・閲覧ロックを設定できます。PINを設定すると読込後に解除PINが必要になります。";
+  ownerCtrl.style.display = isEditLocked ? "none" : "flex";
+  unlockCtrl.style.display = isEditLocked ? "flex" : "none";
+  if (fieldset) fieldset.disabled = isEditLocked;
+  if (chkEdit) chkEdit.checked = isEditLocked;
+  if (chkView) chkView.checked = isViewLocked;
+  if (pinInp && !isEditLocked) pinInp.value = lock.pinHintPlain || "";
 }
 
 function toggleQALockSetting(checked) {
@@ -4974,7 +5287,7 @@ function updateNPCField(npcIdx, key, val) {
   if (key === "name") {
     (currentScenario.mapSpots || []).forEach(sp => {
       (sp.entities || []).forEach(ent => {
-        if (ent.kind === "npc" && ent.npcId === npc.id) ent.name = val;
+        if (ent.kind !== "object" && ent.npcId === npc.id) ent.name = val;
       });
     });
   }
@@ -4983,133 +5296,297 @@ function uploadNPCFullbody(event, npcIdx) {
   const file = event.target.files[0];
   if (!file) return;
   resizeImageFile(file, 720, 0.86, (dataUrl) => {
-    if (currentScenario.npcs[npcIdx]) {
-      currentScenario.npcs[npcIdx].fullbodyImage = dataUrl;
-      renderEditor();
-    }
+    const npc = currentScenario.npcs[npcIdx];
+    if (!npc) return;
+    npc.fullbodyImage = dataUrl;
+    renderEditor();
   });
 }
 function clearNPCFullbody(npcIdx) {
-  if (currentScenario.npcs[npcIdx]) {
-    currentScenario.npcs[npcIdx].fullbodyImage = "";
-    renderEditor();
-  }
+  const npc = currentScenario.npcs[npcIdx];
+  if (!npc) return;
+  npc.fullbodyImage = "";
+  renderEditor();
 }
 function uploadNPCExprImage(event, npcIdx, exprIdx) {
   const file = event.target.files[0];
   if (!file) return;
   resizeImageFile(file, 300, 0.85, (dataUrl) => {
     const npc = currentScenario.npcs[npcIdx];
-    if (npc && npc.expressions && npc.expressions[exprIdx]) {
-      npc.expressions[exprIdx].img = dataUrl;
-      renderEditor();
-    }
+    if (!npc || !npc.expressions[exprIdx]) return;
+    npc.expressions[exprIdx].img = dataUrl;
+    renderEditor();
   });
 }
 function addNPCExpression(npcIdx) {
   const npc = currentScenario.npcs[npcIdx];
   if (!npc) return;
-  const labelInp = document.getElementById(`npc-new-expr-label-${npcIdx}`);
-  const label = labelInp ? labelInp.value.trim() : "";
+  const labelInp = document.getElementById(`new-npc-expr-label-${npcIdx}`);
+  const keyInp = document.getElementById(`new-npc-expr-key-${npcIdx}`);
+  const label = (labelInp && labelInp.value.trim()) || "";
   if (!label) {
     alert("追加する表情名を入力してください。");
     return;
   }
-  const key = "expr_" + Date.now().toString(36).slice(-4);
-  npc.expressions.push({ key, label, img: DEFAULT_EXPR_DEFS[0].img });
-  if (labelInp) labelInp.value = "";
+  let rawKey = (keyInp && keyInp.value.trim()) || ("expr_" + Date.now().toString(36).slice(-4));
+  rawKey = rawKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (npc.expressions.some(e => e.key === rawKey)) {
+    rawKey = rawKey + "_" + Math.floor(Math.random() * 90 + 10);
+  }
+  npc.expressions.push({ key: rawKey, label, img: DEFAULT_EXPR_DEFS[0].img });
   renderEditor();
 }
 function removeNPCExpression(npcIdx, exprIdx) {
   const npc = currentScenario.npcs[npcIdx];
-  if (!npc || !npc.expressions[exprIdx] || npc.expressions[exprIdx].key === "normal") return;
+  if (!npc || !npc.expressions[exprIdx]) return;
+  if (npc.expressions[exprIdx].key === "normal" || npc.expressions.length <= 1) return;
   npc.expressions.splice(exprIdx, 1);
   renderEditor();
 }
 
-function addEditorChapter() {
-  const inp = document.getElementById("new-chapter-title");
-  const title = inp ? inp.value.trim() : "";
-  if (!title) {
-    alert("章タイトルを入力してください。");
-    return;
-  }
-  const idx = currentScenario.chapters.length + 1;
-  const newChapId = "ch_" + idx + "_" + Date.now().toString(36).slice(-3);
-  currentScenario.chapters.push({ id: newChapId, title });
-  activeEditorChapterId = newChapId;
-  if (inp) inp.value = "";
-  renderEditor();
+function renderEditorNPCs() {
+  const container = document.getElementById("editor-npcs-container");
+  if (!container) return;
+  container.innerHTML = "";
+  (currentScenario.npcs || []).forEach((npc, nIdx) => {
+    const block = document.createElement("div");
+    block.className = "choice-editor-row";
+    const exprCardsHTML = (npc.expressions || []).map((ex, eIdx) => {
+      const canDel = ex.key !== "normal" && npc.expressions.length > 1;
+      return `
+        <div class="expr-item">
+          <div><strong>${escapeHTML(ex.label)}</strong> <span class="hint">(${escapeHTML(ex.key)})</span></div>
+          <img src="${escapeAttr(ex.img || DEFAULT_EXPR_DEFS[0].img)}" alt="${escapeAttr(ex.label)}">
+          <input type="file" accept="image/*" onchange="uploadNPCExprImage(event, ${nIdx}, ${eIdx})">
+          ${canDel ? `<button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem; margin-top:4px;" onclick="removeNPCExpression(${nIdx}, ${eIdx})">削除</button>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    block.innerHTML = `
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <strong>NPC #${nIdx + 1}：${escapeHTML(npc.name)}</strong>
+        <button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeEditorNPC(${nIdx})">NPCを削除</button>
+      </div>
+      <div class="row">
+        <div class="col">
+          <label>NPC名</label>
+          <input type="text" value="${escapeAttr(npc.name)}" oninput="updateNPCField(${nIdx}, 'name', this.value)">
+        </div>
+        <div class="col" style="max-width:190px;">
+          <label>区分（メイン／サブ）</label>
+          <select onchange="updateNPCField(${nIdx}, 'roleType', this.value)">
+            <option value="main" ${npc.roleType === "main" ? "selected" : ""}>メインNPC</option>
+            <option value="sub" ${npc.roleType === "sub" ? "selected" : ""}>サブNPC</option>
+          </select>
+        </div>
+      </div>
+      <label>NPCプロフィール</label>
+      <textarea style="min-height:52px;" oninput="updateNPCField(${nIdx}, 'profile', this.value)">${escapeHTML(npc.profile || '')}</textarea>
+      <label>NPC全身画像（任意）</label>
+      <div class="fullbody-box" style="padding:8px;">
+        <img class="fullbody-preview" style="width:68px; height:92px; cursor:pointer;" src="${escapeAttr(npc.fullbodyImage || DEFAULT_IMAGES.fullbody)}" alt="${escapeAttr(npc.name)}全身" onclick="openImageModal(this.src, '${escapeAttr(npc.name)} の全身画像')">
+        <div style="flex:1; min-width:160px;">
+          <input type="file" accept="image/*" style="font-size:0.75rem;" onchange="uploadNPCFullbody(event, ${nIdx})">
+          <button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem; margin-top:4px;" onclick="clearNPCFullbody(${nIdx})">クリア</button>
+        </div>
+      </div>
+      <label>NPC表情差分（画像アップロード・追加）</label>
+      <div class="expr-grid">${exprCardsHTML}</div>
+      <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <input type="text" id="new-npc-expr-label-${nIdx}" placeholder="追加表情名（例：驚き）" style="width:auto; min-width:140px; padding:6px 8px; font-size:0.8rem;">
+        <input type="text" id="new-npc-expr-key-${nIdx}" placeholder="キー名（任意）" style="width:auto; min-width:130px; padding:6px 8px; font-size:0.8rem;">
+        <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.78rem;" onclick="addNPCExpression(${nIdx})">＋ 表情を追加</button>
+      </div>
+    `;
+    container.appendChild(block);
+  });
 }
+
 function selectEditorChapter(chId) {
-  activeEditorChapterId = chId;
+  if (currentScenario.chapters.some(c => c.id === chId)) {
+    activeEditorChapterId = chId;
+    renderEditor();
+  }
+}
+function addEditorChapter() {
+  const titleInp = document.getElementById("new-chapter-title");
+  const idx = currentScenario.chapters.length + 1;
+  const title = (titleInp && titleInp.value.trim()) || ("第" + idx + "章");
+  const id = "ch_" + Date.now().toString(36) + "_" + idx;
+  currentScenario.chapters.push({ id, title });
+  activeEditorChapterId = id;
+  if (titleInp) titleInp.value = "";
   renderEditor();
 }
-function updateChapterTitle(chIdx, val) {
-  if (!currentScenario.chapters[chIdx]) return;
-  currentScenario.chapters[chIdx].title = val;
-  renderEditor();
+function updateSelectedChapterTitle(val) {
+  const ch = getChapterById(activeEditorChapterId);
+  if (ch) {
+    ch.title = val || "無題の章";
+    const sel = document.getElementById("editor-active-chapter-select");
+    if (sel) {
+      const opt = sel.querySelector(`option[value="${CSS.escape(ch.id)}"]`);
+      if (opt) opt.textContent = ch.title;
+    }
+    const heading = document.getElementById("editor-story-scenes-heading");
+    if (heading) heading.textContent = `2. 選択中の章（${ch.title}）のシーン一覧`;
+  }
 }
-function removeEditorChapter(chIdx) {
+function removeSelectedChapter() {
   if (currentScenario.chapters.length <= 1) {
     alert("章は最低1つ残してください。");
     return;
   }
-  const removed = currentScenario.chapters[chIdx];
-  currentScenario.chapters.splice(chIdx, 1);
+  const idx = currentScenario.chapters.findIndex(c => c.id === activeEditorChapterId);
+  if (idx < 0) return;
+  const removed = currentScenario.chapters[idx];
+  currentScenario.chapters.splice(idx, 1);
   const fallbackId = currentScenario.chapters[0].id;
-  (currentScenario.scenes || []).forEach(sc => {
-    if (sc.chapterId === removed.id) sc.chapterId = fallbackId;
+  currentScenario.scenes.forEach(s => {
+    if (s.chapterId === removed.id) s.chapterId = fallbackId;
   });
-  if (activeEditorChapterId === removed.id) activeEditorChapterId = fallbackId;
+  activeEditorChapterId = fallbackId;
   renderEditor();
+}
+
+function renderEditorChapterControls() {
+  const sel = document.getElementById("editor-active-chapter-select");
+  const ctrl = document.getElementById("editor-selected-chapter-controls");
+  const heading = document.getElementById("editor-story-scenes-heading");
+  if (!sel || !ctrl) return;
+
+  if (!currentScenario.chapters.some(c => c.id === activeEditorChapterId)) {
+    activeEditorChapterId = currentScenario.chapters[0].id;
+  }
+  const activeCh = getChapterById(activeEditorChapterId);
+
+  sel.innerHTML = currentScenario.chapters.map(c =>
+    `<option value="${escapeAttr(c.id)}" ${c.id === activeEditorChapterId ? "selected" : ""}>${escapeHTML(c.title)}</option>`
+  ).join("");
+
+  ctrl.innerHTML = `
+    <div class="row" style="align-items:flex-end;">
+      <div class="col">
+        <label style="margin-top:0;">選択中の章タイトルを編集</label>
+        <input type="text" value="${escapeAttr(activeCh.title)}" oninput="updateSelectedChapterTitle(this.value)">
+      </div>
+      ${currentScenario.chapters.length > 1 ? `<button type="button" class="btn btn-danger" onclick="removeSelectedChapter()">この章を削除</button>` : ""}
+    </div>
+  `;
+
+  if (heading) {
+    heading.textContent = `2. 選択中の章（${activeCh.title}）のシーン一覧`;
+  }
 }
 
 function addEditorEvent() {
   if (!Array.isArray(currentScenario.events)) currentScenario.events = [];
-  const num = currentScenario.events.length + 1;
+  const idx = currentScenario.events.length + 1;
+  const firstSceneId = currentScenario.scenes[0] ? currentScenario.scenes[0].id : "";
   currentScenario.events.push({
-    id: "ev_" + num + "_" + Date.now().toString(36).slice(-4),
-    title: "新しいイベント " + num,
-    content: "イベント内容を入力してください。",
-    image: makeSceneArtSVG("新しいイベント " + num, "#4a3b22", "#261f16", "EVENT"),
-    startAfterSceneId: "",
+    id: "ev_" + idx + "_" + Date.now().toString(36).slice(-4),
+    title: "新しいイベント " + idx,
+    content: "イベントの内容をここに記入します。",
+    image: "",
+    startAfterSceneId: firstSceneId,
     endAfterSceneId: "",
     isLimited: false,
     startAt: "",
     endAt: ""
   });
   renderEditor();
-  renderEventTab();
+}
+function removeEditorEvent(evIdx) {
+  currentScenario.events.splice(evIdx, 1);
+  renderEditor();
 }
 function updateEventField(evIdx, key, val) {
   const ev = currentScenario.events[evIdx];
   if (!ev) return;
   ev[key] = val;
-  renderEventTab();
+  if (key === "isLimited") renderEditor();
 }
 function uploadEventImage(event, evIdx) {
   const file = event.target.files[0];
   if (!file) return;
-  resizeImageFile(file, 640, 0.82, (dataUrl) => {
-    if (currentScenario.events[evIdx]) {
-      currentScenario.events[evIdx].image = dataUrl;
-      renderEditor();
-      renderEventTab();
-    }
+  resizeImageFile(file, 640, 0.84, (dataUrl) => {
+    if (!currentScenario.events[evIdx]) return;
+    currentScenario.events[evIdx].image = dataUrl;
+    renderEditor();
   });
 }
 function clearEventImage(evIdx) {
-  if (currentScenario.events[evIdx]) {
-    currentScenario.events[evIdx].image = "";
-    renderEditor();
-    renderEventTab();
-  }
-}
-function removeEditorEvent(evIdx) {
-  currentScenario.events.splice(evIdx, 1);
+  if (!currentScenario.events[evIdx]) return;
+  currentScenario.events[evIdx].image = "";
   renderEditor();
-  renderEventTab();
+}
+
+function renderEditorEvents() {
+  const container = document.getElementById("editor-events-container");
+  if (!container) return;
+  container.innerHTML = "";
+  const events = currentScenario.events || [];
+  const sceneOptions = [
+    `<option value="">指定なし（常時／最初から）</option>`,
+    ...currentScenario.scenes.map(s => `<option value="${escapeAttr(s.id)}">${escapeHTML(s.id)}（${escapeHTML(s.location)}）</option>`)
+  ];
+
+  events.forEach((ev, eIdx) => {
+    const div = document.createElement("div");
+    div.className = "choice-editor-row";
+    const startOpts = sceneOptions.map(opt =>
+      opt.replace(`value="${escapeAttr(ev.startAfterSceneId || '')}"`, `value="${escapeAttr(ev.startAfterSceneId || '')}" selected`)
+    ).join("");
+    const endOpts = sceneOptions.map(opt =>
+      opt.replace(`value="${escapeAttr(ev.endAfterSceneId || '')}"`, `value="${escapeAttr(ev.endAfterSceneId || '')}" selected`)
+    ).join("");
+
+    div.innerHTML = `
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <strong>イベント #${eIdx + 1}：${escapeHTML(ev.title)}</strong>
+        <button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeEditorEvent(${eIdx})">削除</button>
+      </div>
+      <label>イベントタイトル</label>
+      <input type="text" value="${escapeAttr(ev.title)}" oninput="updateEventField(${eIdx}, 'title', this.value)">
+      <label>イベント内容</label>
+      <textarea style="min-height:60px;" oninput="updateEventField(${eIdx}, 'content', this.value)">${escapeHTML(ev.content)}</textarea>
+      <label>イベント画像（任意）</label>
+      <div class="row" style="align-items:center;">
+        <input type="file" accept="image/*" style="font-size:0.75rem; max-width:240px;" onchange="uploadEventImage(event, ${eIdx})">
+        <button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem;" onclick="clearEventImage(${eIdx})">画像クリア</button>
+      </div>
+      ${ev.image ? `<img class="editor-scene-thumb" src="${escapeAttr(ev.image)}" alt="イベント画像">` : ""}
+      <div class="row" style="margin-top:6px;">
+        <div class="col">
+          <label>開始タイミング（指定シーン到達後）</label>
+          <select onchange="updateEventField(${eIdx}, 'startAfterSceneId', this.value)">${startOpts}</select>
+        </div>
+        <div class="col">
+          <label>終了タイミング（指定シーン到達・終了後）</label>
+          <select onchange="updateEventField(${eIdx}, 'endAfterSceneId', this.value)">${endOpts}</select>
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+          <input type="checkbox" ${ev.isLimited ? "checked" : ""} onchange="updateEventField(${eIdx}, 'isLimited', this.checked)" style="width:auto; margin:0;">
+          <span>期間限定イベントにする（開催日時を指定）</span>
+        </label>
+      </div>
+      ${ev.isLimited ? `
+        <div class="row" style="margin-top:6px;">
+          <div class="col">
+            <label>開始日時</label>
+            <input type="datetime-local" value="${escapeAttr(ev.startAt || '')}" onchange="updateEventField(${eIdx}, 'startAt', this.value)">
+          </div>
+          <div class="col">
+            <label>終了日時</label>
+            <input type="datetime-local" value="${escapeAttr(ev.endAt || '')}" onchange="updateEventField(${eIdx}, 'endAt', this.value)">
+          </div>
+        </div>
+      ` : ""}
+    `;
+    container.appendChild(div);
+  });
 }
 
 function exportEventsJSON() {
@@ -5134,15 +5611,13 @@ function importEventsJSON(event) {
   reader.onload = (e) => {
     try {
       const parsed = JSON.parse(e.target.result);
-      const list = Array.isArray(parsed)
-        ? parsed
-        : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
       if (!list) {
         alert("イベントデータ（events配列）が見つかりません。");
         return;
       }
       currentScenario.events = list.map((ev, idx) => ({
-        id: String(ev.id || ("ev_" + (idx + 1) + "_" + Date.now().toString(36).slice(-3))),
+        id: String(ev.id || ("ev_" + (idx + 1))),
         title: String(ev.title || ("イベント " + (idx + 1))),
         content: String(ev.content || ""),
         image: String(ev.image || ""),
@@ -5154,7 +5629,7 @@ function importEventsJSON(event) {
       }));
       renderEditor();
       renderEventTab();
-      alert(`シナリオイベントを読み込みました（全${currentScenario.events.length}件）。`);
+      alert(`イベントデータを ${currentScenario.events.length}件 読み込みました！`);
     } catch (err) {
       alert("イベントJSONの読み込みに失敗しました。");
     }
@@ -5163,166 +5638,686 @@ function importEventsJSON(event) {
   event.target.value = "";
 }
 
-function updatePresetMaxTotal(val) {
-  if (!currentScenario.charaPreset) currentScenario.charaPreset = { maxStatTotal: 15, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
-  currentScenario.charaPreset.maxStatTotal = clampNum(val, 3, 30, 15);
+function renderEditor() {
+  if (!currentScenario.charaPreset) {
+    currentScenario.charaPreset = { useStats: true, maxStatTotal: 15, statItems: DEFAULT_STAT_ITEMS, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
+  }
+  document.getElementById("ed-title").value = currentScenario.title;
+  document.getElementById("ed-author").value = currentScenario.author;
+  document.getElementById("ed-tags").value = currentScenario.tags || "";
+  document.getElementById("ed-description").value = currentScenario.description || "";
+
+  const detPrev = document.getElementById("ed-detail-image-preview");
+  if (detPrev) {
+    detPrev.src = currentScenario.detailImage || DEFAULT_IMAGES.logo;
+    detPrev.style.opacity = currentScenario.detailImage ? "1" : "0.45";
+  }
+
+  const logoPrev = document.getElementById("ed-logo-preview");
+  if (logoPrev) {
+    logoPrev.src = currentScenario.titleLogo || DEFAULT_IMAGES.logo;
+    logoPrev.style.opacity = currentScenario.titleLogo ? "1" : "0.45";
+  }
+
+  const useStatsChk = document.getElementById("ed-preset-use-stats");
+  const statsBlock = document.getElementById("ed-preset-stats-block");
+  const statsEnabled = isStatsEnabled();
+  if (useStatsChk) useStatsChk.checked = statsEnabled;
+  if (statsBlock) statsBlock.style.display = statsEnabled ? "block" : "none";
+
+  document.getElementById("ed-preset-max-total").value = currentScenario.charaPreset.maxStatTotal || 15;
+
+  renderScenarioLockUI();
+  renderEditorStatItems();
+  renderEditorCustomFields();
+  renderEditorNPCs();
+  renderEditorMapSpots();
+  renderEditorChapterControls();
+  renderEditorScenes();
+  renderEditorEvents();
+  switchEditorSubtab(activeEditorSubtab || "basic");
+}
+
+function togglePresetUseStats(checked) {
+  if (!currentScenario.charaPreset) return;
+  currentScenario.charaPreset.useStats = !!checked;
+  renderEditor();
   updateStatTotalIndicator();
+  updateCreateStatTotal();
   updateHUD();
 }
-function updatePresetStat(statKey, val) {
-  if (!currentScenario.charaPreset) currentScenario.charaPreset = { maxStatTotal: 15, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
-  currentScenario.charaPreset.stats[statKey] = clampNum(val, 1, 10, 5);
+
+function updatePresetMaxTotal(val) {
+  if (!currentScenario.charaPreset) return;
+  currentScenario.charaPreset.maxStatTotal = clampNum(val, 1, 999, 15);
+  updateStatTotalIndicator();
+  updateCreateStatTotal();
+  updateHUD();
 }
+
+function renderEditorStatItems() {
+  const container = document.getElementById("editor-stat-items-container");
+  if (!container) return;
+  const items = getStatItems();
+  container.innerHTML = "";
+  items.forEach((it, idx) => {
+    const row = document.createElement("div");
+    row.className = "choice-editor-row";
+    row.innerHTML = `
+      <div class="row" style="align-items:flex-end;">
+        <div class="col">
+          <label style="margin-top:0;">表示名（例：筋力・魅力・SAN）</label>
+          <input type="text" value="${escapeAttr(it.label)}" oninput="updateEditorStatItem(${idx}, 'label', this.value)">
+        </div>
+        <div class="col">
+          <label style="margin-top:0;">内部キー（半角英数・例：str）</label>
+          <input type="text" value="${escapeAttr(it.key)}" oninput="updateEditorStatItem(${idx}, 'key', this.value)">
+        </div>
+        <div class="col" style="max-width:100px;">
+          <label style="margin-top:0;">初期値</label>
+          <input type="number" value="${it.defaultValue}" oninput="updateEditorStatItem(${idx}, 'defaultValue', this.value)">
+        </div>
+        <div class="col" style="max-width:90px;">
+          <label style="margin-top:0;">最小</label>
+          <input type="number" value="${it.min}" oninput="updateEditorStatItem(${idx}, 'min', this.value)">
+        </div>
+        <div class="col" style="max-width:90px;">
+          <label style="margin-top:0;">最大</label>
+          <input type="number" value="${it.max}" oninput="updateEditorStatItem(${idx}, 'max', this.value)">
+        </div>
+        ${items.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:5px 8px; font-size:0.75rem;" onclick="removeEditorStatItem(${idx})">削除</button>` : ""}
+      </div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function addEditorStatItem() {
+  const items = getStatItems();
+  const n = items.length + 1;
+  const newKey = "stat_" + n + "_" + Math.random().toString(36).slice(2, 4);
+  items.push({ key: newKey, label: "能力" + n, defaultValue: 5, min: 0, max: 10 });
+  currentScenario.charaPreset.statItems = items;
+  if (!currentScenario.charaPreset.stats) currentScenario.charaPreset.stats = {};
+  currentScenario.charaPreset.stats[newKey] = 5;
+  renderEditor();
+}
+
+function removeEditorStatItem(idx) {
+  const items = getStatItems();
+  if (items.length <= 1) return;
+  items.splice(idx, 1);
+  currentScenario.charaPreset.statItems = items;
+  renderEditor();
+}
+
+function updateEditorStatItem(idx, prop, val) {
+  const items = getStatItems();
+  const it = items[idx];
+  if (!it) return;
+  if (prop === "label") {
+    it.label = val;
+  } else if (prop === "key") {
+    const cleaned = String(val || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+    it.key = cleaned || it.key;
+  } else if (prop === "defaultValue" || prop === "min" || prop === "max") {
+    it[prop] = parseInt(val, 10) || 0;
+  }
+  currentScenario.charaPreset.statItems = items;
+}
+
+function renderEditorCustomFields() {
+  const container = document.getElementById("editor-custom-fields");
+  if (!container) return;
+  const fields = currentScenario.charaPreset.customFields || [];
+  container.innerHTML = "";
+
+  fields.forEach((f, idx) => {
+    const poolStr = parseRandomPool(f.randomPool).join(", ");
+    const div = document.createElement("div");
+    div.className = "choice-editor-row";
+    div.innerHTML = `
+      <div class="row" style="align-items:flex-end;">
+        <div class="col">
+          <label style="margin-top:0;">項目名（例：役職）</label>
+          <input type="text" value="${escapeAttr(f.label)}" oninput="updateCustomField(${idx}, 'label', this.value)">
+        </div>
+        <div class="col">
+          <label style="margin-top:0;">初期値・通常時の値</label>
+          <input type="text" value="${escapeAttr(f.defaultValue)}" oninput="updateCustomField(${idx}, 'defaultValue', this.value)">
+        </div>
+        <div class="col">
+          <label style="margin-top:0;">入力ヒント</label>
+          <input type="text" value="${escapeAttr(f.hint || '')}" oninput="updateCustomField(${idx}, 'hint', this.value)">
+        </div>
+        <button type="button" class="btn btn-danger" style="padding:5px 8px; font-size:0.75rem;" onclick="removeCustomField(${idx})">削除</button>
+      </div>
+      <div class="row" style="align-items:center; margin-top:8px;">
+        <div class="col" style="max-width:240px;">
+          <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--gold); cursor:pointer;">
+            <input type="checkbox" ${f.randomAssign ? "checked" : ""} onchange="updateCustomField(${idx}, 'randomAssign', this.checked)" style="width:auto; margin:0;">
+            <span>ランダムで付与（キャラ作成時に自動抽選・ロック）</span>
+          </label>
+        </div>
+        <div class="col">
+          <label style="margin-top:0;">ランダム候補（カンマ「、」「,」または改行区切り）</label>
+          <input type="text" value="${escapeAttr(poolStr)}" placeholder="例：探索者、記録係、護衛、研究員" oninput="updateCustomField(${idx}, 'randomPool', this.value)">
+        </div>
+      </div>
+      <div class="hint" style="margin-top:4px;">※「ランダムで付与」にチェックを入れると、プレイヤーが「最初から」でキャラ作成する時にランダム候補から1つ自動付与され、再抽選なしでキャラ設定上でロックされます。</div>
+    `;
+    container.appendChild(div);
+  });
+}
+
 function addEditorCustomField() {
-  if (!currentScenario.charaPreset) currentScenario.charaPreset = { maxStatTotal: 15, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
-  currentScenario.charaPreset.customFields.push({ label: "役職", defaultValue: "探索者", hint: "例：役職、所属、得意分野など" });
-  renderEditor();
+  currentScenario.charaPreset.customFields.push({
+    label: "役職",
+    defaultValue: "",
+    hint: "",
+    randomAssign: false,
+    randomPool: []
+  });
+  renderEditorCustomFields();
 }
-function updateEditorCustomField(idx, key, val) {
-  if (!currentScenario.charaPreset || !currentScenario.charaPreset.customFields[idx]) return;
-  currentScenario.charaPreset.customFields[idx][key] = val;
+
+function updateCustomField(idx, key, val) {
+  const f = currentScenario.charaPreset.customFields[idx];
+  if (!f) return;
+  if (key === "randomAssign") {
+    f.randomAssign = !!val;
+  } else if (key === "randomPool") {
+    f.randomPool = parseRandomPool(val);
+  } else {
+    f[key] = val;
+  }
 }
-function removeEditorCustomField(idx) {
-  if (!currentScenario.charaPreset || !currentScenario.charaPreset.customFields) return;
+
+function removeCustomField(idx) {
   currentScenario.charaPreset.customFields.splice(idx, 1);
-  renderEditor();
+  renderEditorCustomFields();
+}
+
+function renderEditorMapSpots() {
+  const container = document.getElementById("editor-map-spots");
+  if (!container) return;
+  const spots = currentScenario.mapSpots || [];
+  container.innerHTML = "";
+  const npcOptions = (currentScenario.npcs || []).map(n => `<option value="${escapeAttr(n.id)}">${escapeHTML(n.name)}（${n.roleType === "sub" ? "サブ" : "メイン"}）</option>`).join("");
+
+  spots.forEach((sp, sIdx) => {
+    const div = document.createElement("div");
+    div.className = "choice-editor-row";
+    const entitiesHTML = (sp.entities || []).map((ent, eIdx) => {
+      const isObj = ent.kind === "object";
+      const matchedNpc = !isObj ? (getNPCById(ent.npcId) || (currentScenario.npcs || []).find(n => n.name === ent.name) || currentScenario.npcs[0]) : null;
+      const exprList = matchedNpc ? matchedNpc.expressions : DEFAULT_EXPR_DEFS;
+      const exprOpts = exprList.map(ex =>
+        `<option value="${escapeAttr(ex.key)}" ${(ent.exprKey || "normal") === ex.key ? "selected" : ""}>${escapeHTML(ex.label)}</option>`
+      ).join("");
+      const npcSelOpts = (currentScenario.npcs || []).map(n =>
+        `<option value="${escapeAttr(n.id)}" ${matchedNpc && matchedNpc.id === n.id ? "selected" : ""}>${escapeHTML(n.name)}</option>`
+      ).join("");
+
+      return `
+        <div class="choice-editor-row" style="background:var(--bg);">
+          <div class="row" style="align-items:flex-end;">
+            <div class="col" style="max-width:140px;">
+              <label>種別</label>
+              <select onchange="updateMapEntityField(${sIdx}, ${eIdx}, 'kind', this.value)">
+                <option value="npc" ${!isObj ? "selected" : ""}>NPC</option>
+                <option value="object" ${isObj ? "selected" : ""}>調べられる物</option>
+              </select>
+            </div>
+            ${!isObj ? `
+              <div class="col">
+                <label>対象NPC</label>
+                <select onchange="updateMapEntityField(${sIdx}, ${eIdx}, 'npcId', this.value)">${npcSelOpts}</select>
+              </div>
+              <div class="col" style="max-width:140px;">
+                <label>表情差分</label>
+                <select onchange="updateMapEntityField(${sIdx}, ${eIdx}, 'exprKey', this.value)">${exprOpts}</select>
+              </div>
+            ` : `
+              <div class="col">
+                <label>物の名前</label>
+                <input type="text" value="${escapeAttr(ent.name)}" oninput="updateMapEntityField(${sIdx}, ${eIdx}, 'name', this.value)">
+              </div>
+            `}
+            <div class="col">
+              <label>肩書き・補足</label>
+              <input type="text" value="${escapeAttr(ent.role || '')}" oninput="updateMapEntityField(${sIdx}, ${eIdx}, 'role', this.value)">
+            </div>
+            <button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="removeMapEntity(${sIdx}, ${eIdx})">削除</button>
+          </div>
+          <label>セリフ・調査結果</label>
+          <input type="text" value="${escapeAttr(ent.text || '')}" oninput="updateMapEntityField(${sIdx}, ${eIdx}, 'text', this.value)">
+        </div>
+      `;
+    }).join("");
+
+    div.innerHTML = `
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <strong>探索エリア #${sIdx + 1}</strong>
+        ${spots.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeMapSpot(${sIdx})">エリア削除</button>` : ""}
+      </div>
+      <div class="row">
+        <div class="col">
+          <label>エリア名</label>
+          <input type="text" value="${escapeAttr(sp.name)}" oninput="updateMapSpot(${sIdx}, 'name', this.value)">
+        </div>
+        <div class="col">
+          <label>区分・地域名</label>
+          <input type="text" value="${escapeAttr(sp.region || '')}" oninput="updateMapSpot(${sIdx}, 'region', this.value)">
+        </div>
+      </div>
+      <label>エリア説明文（<code>{name}</code>、<code>{firstPerson}</code>、<code>{custom:項目名}</code> 使用可）</label>
+      <textarea style="min-height:54px;" oninput="updateMapSpot(${sIdx}, 'description', this.value)">${escapeHTML(sp.description)}</textarea>
+      <label>エリア画像（任意・アップロードで自動縮小保存）</label>
+      <div class="row" style="align-items:center;">
+        <input type="file" accept="image/*" style="font-size:0.75rem; max-width:240px;" onchange="uploadMapSpotImage(event, ${sIdx})">
+        <button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem;" onclick="clearMapSpotImage(${sIdx})">画像クリア</button>
+      </div>
+      ${sp.image ? `<img class="editor-scene-thumb" src="${escapeAttr(sp.image)}" alt="エリア画像">` : ""}
+      <div style="margin-top:8px;">
+        <strong style="font-size:0.84rem;">このエリアのNPC・調べられる物</strong>
+        ${entitiesHTML}
+        <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.75rem; margin-top:6px;" onclick="addMapEntity(${sIdx})">＋ NPC／調べられる物を追加</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
 }
 
 function addMapSpot() {
+  const n = currentScenario.mapSpots.length + 1;
   currentScenario.mapSpots.push({
-    id: "spot_" + (currentScenario.mapSpots.length + 1),
-    name: "新しい探索エリア",
+    id: "spot_" + n + "_" + Math.random().toString(36).slice(2, 5),
+    name: "新しいエリア " + n,
     region: "探索エリア",
-    description: "{name}は新しいエリアを調べている。",
-    image: makeSceneArtSVG("新しい探索エリア", "#263b47", "#1a2430", "MAP"),
+    description: "{name}は周囲を探索している。",
+    image: "",
     entities: []
   });
-  renderEditor();
+  renderEditorMapSpots();
   renderExportProfileEditor();
 }
-function uploadMapSpotImage(event, spotIdx) {
-  const file = event.target.files[0];
-  if (!file) return;
-  resizeImageFile(file, 640, 0.82, (dataUrl) => {
-    if (currentScenario.mapSpots[spotIdx]) {
-      currentScenario.mapSpots[spotIdx].image = dataUrl;
-      renderEditor();
-      renderMapTab();
-    }
-  });
+function removeMapSpot(sIdx) {
+  if (currentScenario.mapSpots.length <= 1) return;
+  currentScenario.mapSpots.splice(sIdx, 1);
+  renderEditorMapSpots();
+  renderExportProfileEditor();
 }
-function clearMapSpotImage(spotIdx) {
-  if (currentScenario.mapSpots[spotIdx]) {
-    currentScenario.mapSpots[spotIdx].image = "";
-    renderEditor();
-    renderMapTab();
-  }
-}
-function createSceneUnderSpot(spotIdx) {
-  const sp = currentScenario.mapSpots[spotIdx];
-  if (!sp) return;
-  const num = currentScenario.scenes.length + 1;
-  const newSceneId = `scene_${sp.id || "spot"}_${num}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const targetChapId = (activeEditorChapterId && activeEditorChapterId !== "__ALL__" && currentScenario.chapters.some(c => c.id === activeEditorChapterId))
-    ? activeEditorChapterId
-    : ((currentScenario.chapters[0] && currentScenario.chapters[0].id) || "ch_01");
-  currentScenario.scenes.push({
-    id: newSceneId,
-    chapterId: targetChapId,
-    location: sp.name || "新しい場所",
-    image: sp.image || "",
-    hasChoices: false,
-    lines: [{ type: "narration", text: `${sp.name}に訪れた{name}は、周囲を慎重に確認した。` }],
-    isEnding: false,
-    endingTitle: "",
-    choices: []
-  });
-  activeEditorChapterId = targetChapId;
-  switchEditorSubtab("story");
-  renderEditor();
-  alert(`エリア『${sp.name}』の直下にシーン（ID: ${newSceneId}）を作成しました。`);
-}
-function updateMapSpot(idx, key, val) {
-  currentScenario.mapSpots[idx][key] = val;
+function updateMapSpot(sIdx, key, val) {
+  if (!currentScenario.mapSpots[sIdx]) return;
+  currentScenario.mapSpots[sIdx][key] = val;
   if (key === "name") renderExportProfileEditor();
 }
-function removeMapSpot(idx) {
-  currentScenario.mapSpots.splice(idx, 1);
-  renderEditor();
-  renderExportProfileEditor();
+function uploadMapSpotImage(event, sIdx) {
+  const file = event.target.files[0];
+  if (!file) return;
+  resizeImageFile(file, 640, 0.84, (dataUrl) => {
+    if (!currentScenario.mapSpots[sIdx]) return;
+    currentScenario.mapSpots[sIdx].image = dataUrl;
+    renderEditorMapSpots();
+  });
 }
-function addMapEntity(spotIdx, kind = "npc") {
-  const defaultNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
-  if (kind === "object") {
-    currentScenario.mapSpots[spotIdx].entities.push({
-      kind: "object", name: "新しい調べられる物", role: "調べられる物", text: "{name}は周囲を詳しく調べた。"
-    });
-  } else {
-    currentScenario.mapSpots[spotIdx].entities.push({
-      kind: "npc", npcId: defaultNpc ? defaultNpc.id : "", exprKey: "normal",
-      name: defaultNpc ? defaultNpc.name : "NPC", role: "NPC", text: "「やあ、{name}。何か用かい？」"
-    });
-  }
-  renderEditor();
+function clearMapSpotImage(sIdx) {
+  if (!currentScenario.mapSpots[sIdx]) return;
+  currentScenario.mapSpots[sIdx].image = "";
+  renderEditorMapSpots();
 }
-function changeMapEntityKind(spotIdx, entIdx, newKind) {
-  const defaultNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
-  if (newKind === "object") {
-    currentScenario.mapSpots[spotIdx].entities[entIdx] = {
-      kind: "object", name: "調べられる物", role: "調べられる物", text: "{name}は周囲を調べた。"
-    };
-  } else {
-    currentScenario.mapSpots[spotIdx].entities[entIdx] = {
-      kind: "npc", npcId: defaultNpc ? defaultNpc.id : "", exprKey: "normal",
-      name: defaultNpc ? defaultNpc.name : "NPC", role: "NPC", text: "「やあ、{name}。何か用かい？」"
-    };
-  }
-  renderEditor();
+function addMapEntity(sIdx) {
+  const sp = currentScenario.mapSpots[sIdx];
+  if (!sp) return;
+  if (!Array.isArray(sp.entities)) sp.entities = [];
+  const firstNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
+  sp.entities.push({
+    kind: "npc",
+    npcId: firstNpc ? firstNpc.id : "",
+    exprKey: "normal",
+    name: firstNpc ? firstNpc.name : "NPC",
+    role: "NPC",
+    text: "「やあ、{name}。」"
+  });
+  renderEditorMapSpots();
 }
-function updateMapEntity(spotIdx, entIdx, key, val) {
-  const ent = currentScenario.mapSpots[spotIdx].entities[entIdx];
-  if (!ent) return;
+function removeMapEntity(sIdx, eIdx) {
+  const sp = currentScenario.mapSpots[sIdx];
+  if (!sp || !sp.entities) return;
+  sp.entities.splice(eIdx, 1);
+  renderEditorMapSpots();
+}
+function updateMapEntityField(sIdx, eIdx, key, val) {
+  const sp = currentScenario.mapSpots[sIdx];
+  if (!sp || !sp.entities || !sp.entities[eIdx]) return;
+  const ent = sp.entities[eIdx];
   ent[key] = val;
-  if (key === "npcId") {
-    const npc = getNPCById(val);
-    if (npc) {
-      ent.name = npc.name;
-      ent.exprKey = (npc.expressions && npc.expressions[0] && npc.expressions[0].key) || "normal";
+  if (key === "kind") {
+    if (val === "object") {
+      ent.name = "調べられる物";
+      ent.role = "調べられる物";
+      ent.text = "何かが記されている。";
+    } else {
+      const firstNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
+      ent.npcId = firstNpc ? firstNpc.id : "";
+      ent.exprKey = "normal";
+      ent.name = firstNpc ? firstNpc.name : "NPC";
+      ent.role = "NPC";
+      ent.text = "「やあ、{name}。」";
     }
-    renderEditor();
+    renderEditorMapSpots();
+  } else if (key === "npcId") {
+    const npc = getNPCById(val);
+    if (npc) ent.name = npc.name;
+    renderEditorMapSpots();
   }
 }
-function removeMapEntity(spotIdx, entIdx) {
-  currentScenario.mapSpots[spotIdx].entities.splice(entIdx, 1);
-  renderEditor();
-}
 
-function addQAItem() {
-  if (currentScenario.qaLock && currentScenario.qaLock.locked) {
-    alert("Q&Aは編集ロック中です。先にPINを入力して解除してください。");
-    return;
+function renderEditorScenes() {
+  const container = document.getElementById("editor-scenes-container");
+  container.innerHTML = "";
+  const statItems = getStatItems();
+  const statsActive = isStatsEnabled();
+
+  const filteredScenes = currentScenario.scenes
+    .map((sc, idx) => ({ sc, idx }))
+    .filter(({ sc }) => (sc.chapterId || currentScenario.chapters[0].id) === activeEditorChapterId);
+
+  if (filteredScenes.length === 0) {
+    container.innerHTML = `<div class="hint" style="margin-bottom:10px;">この章にはまだシーンがありません。下のボタンから新しいシーンを追加してください。</div>`;
   }
-  currentScenario.qa.push({ q: "Q. 新しい質問", a: "A. 回答を入力してください。" });
-  renderQAEditor();
-  renderQATab();
-}
-function updateQAItem(idx, key, val) {
-  if (currentScenario.qaLock && currentScenario.qaLock.locked) return;
-  currentScenario.qa[idx][key] = val;
-  renderQATab();
-}
-function removeQAItem(idx) {
-  if (currentScenario.qaLock && currentScenario.qaLock.locked) return;
-  currentScenario.qa.splice(idx, 1);
-  renderQAEditor();
-  renderQATab();
+
+  filteredScenes.forEach(({ sc, idx }) => {
+    const block = document.createElement("div");
+    block.className = "scene-editor-block";
+
+    const chapOpts = currentScenario.chapters.map(c =>
+      `<option value="${escapeAttr(c.id)}" ${(sc.chapterId || currentScenario.chapters[0].id) === c.id ? "selected" : ""}>${escapeHTML(c.title)}</option>`
+    ).join("");
+
+    const lines = Array.isArray(sc.lines) ? sc.lines.filter(ln => ln.type !== "player") : [];
+    const linesHTML = lines.map((ln, lIdx) => {
+      const isNpc = ln.type === "npc";
+      const npc = getNPCById(ln.npcId);
+      const exprList = npc ? npc.expressions : DEFAULT_EXPR_DEFS;
+      const npcOpts = (currentScenario.npcs || []).map(n =>
+        `<option value="${escapeAttr(n.id)}" ${npc && npc.id === n.id ? "selected" : ""}>${escapeHTML(n.name)}</option>`
+      ).join("");
+      const exprOpts = exprList.map(ex =>
+        `<option value="${escapeAttr(ex.key)}" ${(ln.exprKey || "normal") === ex.key ? "selected" : ""}>${escapeHTML(ex.label)}</option>`
+      ).join("");
+
+      return `
+        <div class="line-step-card">
+          <div class="row" style="align-items:flex-end;">
+            <div class="col" style="max-width:140px;">
+              <label style="margin-top:0;">種別</label>
+              <select onchange="updateSceneLine(${idx}, ${lIdx}, 'type', this.value)">
+                <option value="narration" ${!isNpc ? "selected" : ""}>ナレーション</option>
+                <option value="npc" ${isNpc ? "selected" : ""}>NPCセリフ</option>
+              </select>
+            </div>
+            ${isNpc ? `
+              <div class="col">
+                <label style="margin-top:0;">話すNPC</label>
+                <select onchange="updateSceneLine(${idx}, ${lIdx}, 'npcId', this.value)">${npcOpts}</select>
+              </div>
+              <div class="col" style="max-width:140px;">
+                <label style="margin-top:0;">表情差分</label>
+                <select onchange="updateSceneLine(${idx}, ${lIdx}, 'exprKey', this.value)">${exprOpts}</select>
+              </div>
+            ` : ""}
+            <button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="removeSceneLine(${idx}, ${lIdx})">削除</button>
+          </div>
+          <label style="margin-top:6px;">本文（<code>{name}</code>、<code>{firstPerson}</code>、<code>{secondPerson}</code>、<code>{thirdPerson}</code>、<code>{custom:項目名}</code> 使用可）</label>
+          <textarea style="min-height:54px;" oninput="updateSceneLine(${idx}, ${lIdx}, 'text', this.value)">${escapeHTML(ln.text || '')}</textarea>
+        </div>
+      `;
+    }).join("");
+
+    let choicesHTML = "";
+    if (sc.hasChoices && !sc.isEnding) {
+      choicesHTML = (sc.choices || []).map((ch, cIdx) => {
+        const statOpts = statItems.map(it =>
+          `<option value="${escapeAttr(it.key)}" ${ch.statKey === it.key ? "selected" : ""}>${escapeHTML(it.label)}（${escapeHTML(it.key)}）</option>`
+        ).join("");
+        return `
+          <div class="choice-editor-row">
+            <div class="row">
+              <div class="col">
+                <label>選択肢テキスト</label>
+                <input type="text" value="${escapeAttr(ch.label)}" oninput="updateChoice(${idx}, ${cIdx}, 'label', this.value)">
+              </div>
+              <div class="col">
+                <label>成功時・通常遷移先シーンID</label>
+                <input type="text" value="${escapeAttr(ch.nextScene)}" oninput="updateChoice(${idx}, ${cIdx}, 'nextScene', this.value)">
+              </div>
+            </div>
+            ${statsActive ? `
+              <div style="margin-top:6px;">
+                <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+                  <input type="checkbox" ${ch.useStatCheck !== false ? "checked" : ""} onchange="updateChoice(${idx}, ${cIdx}, 'useStatCheck', this.checked)" style="width:auto; margin:0;">
+                  <span>この選択肢でステータス判定を行う</span>
+                </label>
+              </div>
+              ${ch.useStatCheck !== false ? `
+                <div class="row" style="margin-top:4px;">
+                  <div class="col">
+                    <label>判定ステータス</label>
+                    <select onchange="updateChoice(${idx}, ${cIdx}, 'statKey', this.value)">${statOpts}</select>
+                  </div>
+                  <div class="col">
+                    <label>必要値（以上）</label>
+                    <input type="number" value="${ch.statMin}" oninput="updateChoice(${idx}, ${cIdx}, 'statMin', this.value)">
+                  </div>
+                  <div class="col">
+                    <label>失敗時遷移先ID</label>
+                    <input type="text" value="${escapeAttr(ch.failScene || '')}" oninput="updateChoice(${idx}, ${cIdx}, 'failScene', this.value)">
+                  </div>
+                </div>
+              ` : ""}
+            ` : ""}
+            <button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem; margin-top:6px;" onclick="removeChoice(${idx}, ${cIdx})">選択肢を削除</button>
+          </div>
+        `;
+      }).join("");
+      choicesHTML += `<button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.8rem; margin-top:6px;" onclick="addChoice(${idx})">＋ 選択肢を追加</button>`;
+    }
+
+    block.innerHTML = `
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <strong>シーン #${idx + 1}（ID: ${escapeHTML(sc.id)}）</strong>
+        ${currentScenario.scenes.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem;" onclick="removeScene(${idx})">削除</button>` : ""}
+      </div>
+      <div class="row">
+        <div class="col">
+          <label>シーンID</label>
+          <input type="text" value="${escapeAttr(sc.id)}" onchange="updateSceneId(${idx}, this.value)">
+        </div>
+        <div class="col">
+          <label>所属する章</label>
+          <select onchange="updateSceneField(${idx}, 'chapterId', this.value)">${chapOpts}</select>
+        </div>
+        <div class="col">
+          <label>場所・シーン名</label>
+          <input type="text" value="${escapeAttr(sc.location)}" oninput="updateSceneField(${idx}, 'location', this.value)">
+        </div>
+      </div>
+
+      <label>シーン画像（背景＆表示用・任意・アップロードで自動縮小保存）</label>
+      <div class="row" style="align-items:center;">
+        <input type="file" accept="image/*" style="font-size:0.75rem; max-width:240px;" onchange="uploadSceneImage(event, ${idx})">
+        <button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem;" onclick="clearSceneImage(${idx})">画像クリア</button>
+      </div>
+      ${sc.image ? `<img class="editor-scene-thumb" src="${escapeAttr(sc.image)}" alt="シーン画像">` : ""}
+
+      <label style="margin-top:10px;">会話・ナレーション流れ（上から順にLINE風に表示）</label>
+      ${linesHTML}
+      <div class="row" style="margin-top:6px;">
+        <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.75rem;" onclick="addSceneLine(${idx}, 'narration')">＋ ナレーション追加</button>
+        <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.75rem;" onclick="addSceneLine(${idx}, 'npc')">＋ NPCセリフ追加</button>
+      </div>
+
+      <div class="row" style="margin-top:10px; align-items:center;">
+        <div class="col">
+          <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+            <input type="checkbox" ${sc.hasChoices && !sc.isEnding ? "checked" : ""} ${sc.isEnding ? "disabled" : ""} onchange="toggleSceneHasChoices(${idx}, this.checked)" style="width:auto; margin:0;">
+            <span>このシーンで選択肢を表示する</span>
+          </label>
+        </div>
+        <div class="col">
+          <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+            <input type="checkbox" ${sc.isEnding ? "checked" : ""} onchange="toggleSceneEnding(${idx}, this.checked)" style="width:auto; margin:0;">
+            <span>エンディングシーンにする</span>
+          </label>
+        </div>
+      </div>
+
+      ${sc.isEnding ? `
+        <label>エンディングタイトル</label>
+        <input type="text" value="${escapeAttr(sc.endingTitle || '')}" oninput="updateSceneField(${idx}, 'endingTitle', this.value)">
+      ` : ""}
+
+      <div style="margin-top:8px;">${choicesHTML}</div>
+    `;
+    container.appendChild(block);
+  });
 }
 
+function addSceneLine(sIdx, type) {
+  const sc = currentScenario.scenes[sIdx];
+  if (!sc) return;
+  if (!Array.isArray(sc.lines)) sc.lines = [];
+  const firstNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
+  if (type === "npc") {
+    sc.lines.push({ type: "npc", npcId: firstNpc ? firstNpc.id : "", exprKey: "normal", text: "「……」" });
+  } else {
+    sc.lines.push({ type: "narration", text: "{name}は周囲を見回した。" });
+  }
+  renderEditorScenes();
+}
+function removeSceneLine(sIdx, lIdx) {
+  const sc = currentScenario.scenes[sIdx];
+  if (!sc || !sc.lines) return;
+  sc.lines.splice(lIdx, 1);
+  renderEditorScenes();
+}
+function updateSceneLine(sIdx, lIdx, key, val) {
+  const sc = currentScenario.scenes[sIdx];
+  if (!sc || !sc.lines || !sc.lines[lIdx]) return;
+  const ln = sc.lines[lIdx];
+  ln[key] = val;
+  if (key === "type") {
+    if (val === "npc") {
+      const firstNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
+      ln.npcId = firstNpc ? firstNpc.id : "";
+      ln.exprKey = "normal";
+    } else {
+      delete ln.npcId;
+      delete ln.exprKey;
+    }
+    renderEditorScenes();
+  } else if (key === "npcId") {
+    renderEditorScenes();
+  }
+}
+
+function toggleSceneHasChoices(sIdx, checked) {
+  const sc = currentScenario.scenes[sIdx];
+  if (!sc || sc.isEnding) return;
+  sc.hasChoices = !!checked;
+  if (sc.hasChoices && (!sc.choices || sc.choices.length === 0)) {
+    const firstStatKey = (getStatItems()[0] && getStatItems()[0].key) || "str";
+    sc.choices = [{ label: "先へ進む", nextScene: sc.id, useStatCheck: false, statKey: firstStatKey, statMin: 5, failScene: "" }];
+  }
+  renderEditorScenes();
+}
+
+function addEditorScene() {
+  const n = currentScenario.scenes.length + 1;
+  const firstStatKey = (getStatItems()[0] && getStatItems()[0].key) || "str";
+  currentScenario.scenes.push({
+    id: "scene_" + String(n).padStart(2, "0") + "_" + Math.random().toString(36).slice(2, 4),
+    chapterId: activeEditorChapterId || currentScenario.chapters[0].id,
+    location: "新しい場所 " + n,
+    image: "",
+    hasChoices: true,
+    lines: [{ type: "narration", text: "{name}は新しい場所にたどり着いた。" }],
+    isEnding: false,
+    endingTitle: "",
+    choices: [{ label: "先へ進む", nextScene: "scene_01", useStatCheck: false, statKey: firstStatKey, statMin: 5, failScene: "" }]
+  });
+  renderEditorScenes();
+}
+function removeScene(sIdx) {
+  if (currentScenario.scenes.length <= 1) return;
+  currentScenario.scenes.splice(sIdx, 1);
+  renderEditorScenes();
+}
+function updateSceneId(sIdx, newId) {
+  const trimmed = newId.trim();
+  if (!trimmed) return;
+  const oldId = currentScenario.scenes[sIdx].id;
+  currentScenario.scenes[sIdx].id = trimmed;
+  if (currentScenario.startScene === oldId) currentScenario.startScene = trimmed;
+}
+function updateSceneField(sIdx, key, val) {
+  currentScenario.scenes[sIdx][key] = val;
+  if (key === "chapterId") renderEditorScenes();
+}
+function uploadSceneImage(event, sIdx) {
+  const file = event.target.files[0];
+  if (!file) return;
+  resizeImageFile(file, 640, 0.84, (dataUrl) => {
+    currentScenario.scenes[sIdx].image = dataUrl;
+    renderEditorScenes();
+  });
+}
+function clearSceneImage(sIdx) {
+  currentScenario.scenes[sIdx].image = "";
+  renderEditorScenes();
+}
+function toggleSceneEnding(sIdx, isEnd) {
+  const sc = currentScenario.scenes[sIdx];
+  sc.isEnding = isEnd;
+  if (isEnd) {
+    sc.hasChoices = false;
+    if (!sc.endingTitle) sc.endingTitle = "【クリア】物語の結末";
+  }
+  renderEditorScenes();
+}
+function addChoice(sIdx) {
+  const firstStatKey = (getStatItems()[0] && getStatItems()[0].key) || "str";
+  currentScenario.scenes[sIdx].choices.push({
+    label: "新しい選択肢",
+    nextScene: currentScenario.scenes[0].id,
+    useStatCheck: false,
+    statKey: firstStatKey,
+    statMin: 5,
+    failScene: ""
+  });
+  renderEditorScenes();
+}
+function removeChoice(sIdx, cIdx) {
+  currentScenario.scenes[sIdx].choices.splice(cIdx, 1);
+  renderEditorScenes();
+}
+function updateChoice(sIdx, cIdx, key, val) {
+  const ch = currentScenario.scenes[sIdx].choices[cIdx];
+  if (key === "statMin") ch[key] = parseInt(val, 10) || 0;
+  else if (key === "useStatCheck") {
+    ch[key] = !!val;
+    renderEditorScenes();
+  } else ch[key] = val;
+}
+
+// ==================== Q&Aエディタ＆別JSON入出力 ====================
 function renderQAEditor() {
   renderQALockUI();
-  const qaContainer = document.getElementById("editor-qa-list");
-  if (!qaContainer) return;
-  qaContainer.innerHTML = "";
+  const container = document.getElementById("editor-qa-list");
+  if (!container) return;
+  container.innerHTML = "";
   (currentScenario.qa || []).forEach((item, idx) => {
     const div = document.createElement("div");
     div.className = "choice-editor-row";
@@ -5331,633 +6326,26 @@ function renderQAEditor() {
         <strong>Q&amp;A #${idx + 1}</strong>
         <button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeQAItem(${idx})">削除</button>
       </div>
-      <label>質問</label>
+      <label>質問（Q）</label>
       <input type="text" value="${escapeAttr(item.q)}" oninput="updateQAItem(${idx}, 'q', this.value)">
-      <label>回答</label>
-      <textarea oninput="updateQAItem(${idx}, 'a', this.value)">${escapeHTML(item.a)}</textarea>
+      <label>回答（A）</label>
+      <textarea style="min-height:56px;" oninput="updateQAItem(${idx}, 'a', this.value)">${escapeHTML(item.a)}</textarea>
     `;
-    qaContainer.appendChild(div);
+    container.appendChild(div);
   });
 }
-
-function renderEditor() {
-  renderScenarioLockUI();
-  document.getElementById("ed-title").value = currentScenario.title;
-  document.getElementById("ed-author").value = currentScenario.author;
-  document.getElementById("ed-tags").value = currentScenario.tags || "";
-  document.getElementById("ed-description").value = currentScenario.description || "";
-
-  const detImgPrev = document.getElementById("ed-detail-image-preview");
-  if (detImgPrev) detImgPrev.src = currentScenario.detailImage || makeSceneArtSVG("詳細画像未設定", "#2c3e59", "#182130", "NONE");
-
-  const logoPrev = document.getElementById("ed-logo-preview");
-  if (logoPrev) logoPrev.src = currentScenario.titleLogo || DEFAULT_IMAGES.logo;
-
-  const preset = currentScenario.charaPreset || { maxStatTotal: 15, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
-  document.getElementById("ed-preset-max-total").value = preset.maxStatTotal || 15;
-  document.getElementById("ed-preset-str").value = preset.stats.str;
-  document.getElementById("ed-preset-int").value = preset.stats.int;
-  document.getElementById("ed-preset-luk").value = preset.stats.luk;
-
-  const cfContainer = document.getElementById("editor-custom-fields");
-  cfContainer.innerHTML = "";
-  (preset.customFields || []).forEach((f, fIdx) => {
-    const row = document.createElement("div");
-    row.className = "choice-editor-row";
-    row.innerHTML = `
-      <div class="row" style="align-items:flex-end;">
-        <div class="col">
-          <label style="margin-top:0;">項目名</label>
-          <input type="text" value="${escapeAttr(f.label)}" oninput="updateEditorCustomField(${fIdx}, 'label', this.value)">
-        </div>
-        <div class="col">
-          <label style="margin-top:0;">初期値</label>
-          <input type="text" value="${escapeAttr(f.defaultValue || '')}" oninput="updateEditorCustomField(${fIdx}, 'defaultValue', this.value)">
-        </div>
-        <div class="col">
-          <label style="margin-top:0;">入力ヒント</label>
-          <input type="text" value="${escapeAttr(f.hint || '')}" oninput="updateEditorCustomField(${fIdx}, 'hint', this.value)">
-        </div>
-        <button type="button" class="btn btn-danger" style="padding:6px 10px; font-size:0.75rem;" onclick="removeEditorCustomField(${fIdx})">削除</button>
-      </div>
-    `;
-    cfContainer.appendChild(row);
-  });
-
-  const npcContainer = document.getElementById("editor-npcs-container");
-  npcContainer.innerHTML = "";
-  (currentScenario.npcs || []).forEach((npc, nIdx) => {
-    const npcCard = document.createElement("div");
-    npcCard.className = "scene-editor-block";
-    npcCard.style.borderColor = npc.roleType === "sub" ? "var(--success)" : "var(--gold)";
-    const fbSrc = npc.fullbodyImage || makeFullbodySVG(npc.name, "#e5b84b", "🧑");
-    const exprCards = (npc.expressions || []).map((ex, eIdx) => `
-      <div class="expr-item">
-        <div><strong>${escapeHTML(ex.label)}</strong></div>
-        <img src="${escapeAttr(ex.img || DEFAULT_EXPR_DEFS[0].img)}" alt="${escapeAttr(ex.label)}">
-        <input type="file" accept="image/*" onchange="uploadNPCExprImage(event, ${nIdx}, ${eIdx})">
-        ${ex.key !== "normal" ? `<button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem; margin-top:6px;" onclick="removeNPCExpression(${nIdx}, ${eIdx})">削除</button>` : ""}
-      </div>
-    `).join("");
-
-    npcCard.innerHTML = `
-      <div class="row" style="justify-content:space-between; align-items:center;">
-        <strong>NPC #${nIdx + 1}：${escapeHTML(npc.name)}</strong>
-        <button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeEditorNPC(${nIdx})">削除</button>
-      </div>
-      <div class="row" style="margin-top:6px;">
-        <div class="col">
-          <label style="margin-top:0;">NPC名</label>
-          <input type="text" value="${escapeAttr(npc.name)}" oninput="updateNPCField(${nIdx}, 'name', this.value)">
-        </div>
-        <div class="col" style="max-width:190px;">
-          <label style="margin-top:0;">区分</label>
-          <select onchange="updateNPCField(${nIdx}, 'roleType', this.value)">
-            <option value="main" ${npc.roleType !== "sub" ? "selected" : ""}>メインNPC</option>
-            <option value="sub" ${npc.roleType === "sub" ? "selected" : ""}>サブNPC</option>
-          </select>
-        </div>
-      </div>
-      <label>NPCプロフィール・説明</label>
-      <textarea style="min-height:54px;" oninput="updateNPCField(${nIdx}, 'profile', this.value)">${escapeHTML(npc.profile || '')}</textarea>
-      <label>NPC全身画像</label>
-      <div class="fullbody-box" style="padding:8px;">
-        <img src="${escapeAttr(fbSrc)}" alt="${escapeAttr(npc.name)}全身" style="width:64px; height:88px; object-fit:cover; border-radius:6px; border:1px solid var(--border); cursor:pointer;" onclick="openImageModal('${escapeAttr(fbSrc)}', '${escapeAttr(npc.name)} の全身画像')">
-        <div style="flex:1; min-width:160px;">
-          <input type="file" accept="image/*" style="font-size:0.75rem;" onchange="uploadNPCFullbody(event, ${nIdx})">
-          ${npc.fullbodyImage ? `<button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem; margin-top:4px;" onclick="clearNPCFullbody(${nIdx})">全身画像をクリア</button>` : ""}
-        </div>
-      </div>
-      <label style="margin-top:8px;">NPC表情アイコン</label>
-      <div class="expr-grid">${exprCards}</div>
-      <div class="row" style="margin-top:8px; align-items:center;">
-        <input type="text" id="npc-new-expr-label-${nIdx}" placeholder="追加する表情名（例：困惑）" style="max-width:200px; padding:5px 8px; font-size:0.8rem;">
-        <button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.78rem;" onclick="addNPCExpression(${nIdx})">＋ 表情を追加</button>
-      </div>
-    `;
-    npcContainer.appendChild(npcCard);
-  });
-
-  const chapSel = document.getElementById("editor-active-chapter-select");
-  const chapCtrl = document.getElementById("editor-selected-chapter-controls");
-  if (chapSel && chapCtrl) {
-    if (!activeEditorChapterId || (!currentScenario.chapters.some(c => c.id === activeEditorChapterId) && activeEditorChapterId !== "__ALL__")) {
-      activeEditorChapterId = currentScenario.chapters[0].id;
-    }
-    chapSel.innerHTML = [
-      ...currentScenario.chapters.map(c => `<option value="${escapeAttr(c.id)}" ${c.id === activeEditorChapterId ? "selected" : ""}>${escapeHTML(c.title)}（ID: ${escapeHTML(c.id)}）</option>`),
-      `<option value="__ALL__" ${activeEditorChapterId === "__ALL__" ? "selected" : ""}>全章を表示</option>`
-    ].join("");
-
-    const selChapIdx = currentScenario.chapters.findIndex(c => c.id === activeEditorChapterId);
-    if (selChapIdx >= 0) {
-      const selChap = currentScenario.chapters[selChapIdx];
-      chapCtrl.innerHTML = `
-        <div class="row" style="align-items:flex-end;">
-          <div class="col">
-            <label style="margin-top:0;">選択中の章タイトルを編集</label>
-            <input type="text" value="${escapeAttr(selChap.title)}" oninput="updateChapterTitle(${selChapIdx}, this.value)">
-          </div>
-          ${currentScenario.chapters.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:7px 11px; font-size:0.78rem;" onclick="removeEditorChapter(${selChapIdx})">この章を削除</button>` : ""}
-        </div>
-      `;
-    } else {
-      chapCtrl.innerHTML = `<div class="hint">現在「全章を表示」を選択中です。特定の章を編集したい場合は上のプルダウンから章を選んでください。</div>`;
-    }
-  }
-
-  const mapContainer = document.getElementById("editor-map-spots");
-  mapContainer.innerHTML = "";
-  (currentScenario.mapSpots || []).forEach((sp, sIdx) => {
-    const spDiv = document.createElement("div");
-    spDiv.className = "choice-editor-row";
-    let entsHTML = "";
-    (sp.entities || []).forEach((ent, eIdx) => {
-      const isObj = ent.kind === "object";
-      const npcOptions = (currentScenario.npcs || []).map(n =>
-        `<option value="${escapeAttr(n.id)}" ${ent.npcId === n.id ? "selected" : ""}>${escapeHTML(n.name)}（${n.roleType === "sub" ? "サブ" : "メイン"}）</option>`
-      ).join("");
-      const selectedNpc = getNPCById(ent.npcId);
-      const exprList = (selectedNpc && selectedNpc.expressions) || DEFAULT_EXPR_DEFS;
-      const exprOptions = exprList.map(ex =>
-        `<option value="${escapeAttr(ex.key)}" ${(ent.exprKey || "normal") === ex.key ? "selected" : ""}>${escapeHTML(ex.label)}</option>`
-      ).join("");
-
-      entsHTML += `
-        <div class="choice-editor-row" style="background:var(--bg);">
-          <div class="row" style="justify-content:space-between; align-items:center;">
-            <strong>対象 #${eIdx + 1}（${isObj ? "調べられる物" : "NPC"}）</strong>
-            <button type="button" class="btn btn-danger" style="padding:2px 7px; font-size:0.72rem;" onclick="removeMapEntity(${sIdx}, ${eIdx})">削除</button>
-          </div>
-          <div class="row">
-            <div class="col" style="max-width:165px;">
-              <label>種別</label>
-              <select onchange="changeMapEntityKind(${sIdx}, ${eIdx}, this.value)">
-                <option value="npc" ${!isObj ? "selected" : ""}>NPC（話せる）</option>
-                <option value="object" ${isObj ? "selected" : ""}>物（調べられる）</option>
-              </select>
-            </div>
-            ${!isObj ? `
-              <div class="col">
-                <label>NPC選択</label>
-                <select onchange="updateMapEntity(${sIdx}, ${eIdx}, 'npcId', this.value)">${npcOptions}</select>
-              </div>
-              <div class="col" style="max-width:140px;">
-                <label>表情</label>
-                <select onchange="updateMapEntity(${sIdx}, ${eIdx}, 'exprKey', this.value)">${exprOptions}</select>
-              </div>
-            ` : `
-              <div class="col">
-                <label>物の名前</label>
-                <input type="text" value="${escapeAttr(ent.name)}" oninput="updateMapEntity(${sIdx}, ${eIdx}, 'name', this.value)">
-              </div>
-            `}
-            <div class="col">
-              <label>肩書き・補足</label>
-              <input type="text" value="${escapeAttr(ent.role || '')}" oninput="updateMapEntity(${sIdx}, ${eIdx}, 'role', this.value)">
-            </div>
-          </div>
-          <label>話す内容／調べた時の描写</label>
-          <input type="text" value="${escapeAttr(ent.text || '')}" oninput="updateMapEntity(${sIdx}, ${eIdx}, 'text', this.value)">
-        </div>
-      `;
-    });
-
-    spDiv.innerHTML = `
-      <div class="row" style="justify-content:space-between; align-items:center;">
-        <strong>探索エリア #${sIdx + 1}：${escapeHTML(sp.name)}</strong>
-        <div class="row">
-          <button type="button" class="btn btn-plaza" style="padding:3px 9px; font-size:0.74rem;" onclick="createSceneUnderSpot(${sIdx})">＋ このエリア直下にシーン作成</button>
-          <button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeMapSpot(${sIdx})">削除</button>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col">
-          <label>エリア名</label>
-          <input type="text" value="${escapeAttr(sp.name)}" oninput="updateMapSpot(${sIdx}, 'name', this.value)">
-        </div>
-        <div class="col">
-          <label>区分（例：外周エリア）</label>
-          <input type="text" value="${escapeAttr(sp.region || '')}" oninput="updateMapSpot(${sIdx}, 'region', this.value)">
-        </div>
-      </div>
-      <label>エリア画像</label>
-      <div class="row" style="align-items:center;">
-        <input type="file" accept="image/*" style="font-size:0.75rem; max-width:240px;" onchange="uploadMapSpotImage(event, ${sIdx})">
-        ${sp.image ? `<button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem;" onclick="clearMapSpotImage(${sIdx})">画像をクリア</button>` : ""}
-      </div>
-      ${sp.image ? `<img class="editor-scene-thumb" src="${escapeAttr(sp.image)}" alt="${escapeAttr(sp.name)}">` : ""}
-      <label>エリア説明文</label>
-      <textarea style="min-height:54px;" oninput="updateMapSpot(${sIdx}, 'description', this.value)">${escapeHTML(sp.description)}</textarea>
-      <div style="margin-top:8px;">
-        <strong style="font-size:0.84rem;">この場所のNPC・調べられる物</strong>
-        ${entsHTML}
-        <div class="row" style="margin-top:6px;">
-          <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.76rem;" onclick="addMapEntity(${sIdx}, 'npc')">＋ NPCを追加</button>
-          <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.76rem;" onclick="addMapEntity(${sIdx}, 'object')">＋ 調べられる物を追加</button>
-        </div>
-      </div>
-    `;
-    mapContainer.appendChild(spDiv);
-  });
-
-  const evContainer = document.getElementById("editor-events-container");
-  evContainer.innerHTML = "";
-  const sceneOptions = [`<option value="">指定なし</option>`, ...currentScenario.scenes.map(s => `<option value="${escapeAttr(s.id)}">${escapeHTML(s.id)}（${escapeHTML(s.location)}）</option>`)];
-  (currentScenario.events || []).forEach((ev, evIdx) => {
-    const evDiv = document.createElement("div");
-    evDiv.className = "choice-editor-row";
-    evDiv.innerHTML = `
-      <div class="row" style="justify-content:space-between; align-items:center;">
-        <strong>イベント #${evIdx + 1}：${escapeHTML(ev.title)}</strong>
-        <button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeEditorEvent(${evIdx})">削除</button>
-      </div>
-      <label>イベントタイトル</label>
-      <input type="text" value="${escapeAttr(ev.title)}" oninput="updateEventField(${evIdx}, 'title', this.value)">
-      <label>イベント内容</label>
-      <textarea style="min-height:60px;" oninput="updateEventField(${evIdx}, 'content', this.value)">${escapeHTML(ev.content)}</textarea>
-      <label>イベント画像</label>
-      <div class="row" style="align-items:center;">
-        <input type="file" accept="image/*" style="font-size:0.75rem; max-width:240px;" onchange="uploadEventImage(event, ${evIdx})">
-        ${ev.image ? `<button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem;" onclick="clearEventImage(${evIdx})">画像をクリア</button>` : ""}
-      </div>
-      ${ev.image ? `<img class="editor-scene-thumb" src="${escapeAttr(ev.image)}" alt="${escapeAttr(ev.title)}">` : ""}
-      <div class="row" style="margin-top:6px;">
-        <div class="col">
-          <label>開始タイミング（このシーン到達後から有効）</label>
-          <select onchange="updateEventField(${evIdx}, 'startAfterSceneId', this.value)">
-            ${sceneOptions.map(opt => opt.replace(`value="${escapeAttr(ev.startAfterSceneId)}"`, `value="${escapeAttr(ev.startAfterSceneId)}" selected`)).join("")}
-          </select>
-        </div>
-        <div class="col">
-          <label>終了タイミング（このシーン到達で終了）</label>
-          <select onchange="updateEventField(${evIdx}, 'endAfterSceneId', this.value)">
-            ${sceneOptions.map(opt => opt.replace(`value="${escapeAttr(ev.endAfterSceneId)}"`, `value="${escapeAttr(ev.endAfterSceneId)}" selected`)).join("")}
-          </select>
-        </div>
-      </div>
-      <label style="margin-top:8px;">
-        <input type="checkbox" ${ev.isLimited ? "checked" : ""} onchange="updateEventField(${evIdx}, 'isLimited', this.checked)">
-        期間限定イベントにする（開催日時を指定）
-      </label>
-      <div class="row" style="${ev.isLimited ? "" : "display:none;"}">
-        <div class="col">
-          <label>開始日時</label>
-          <input type="datetime-local" value="${escapeAttr(ev.startAt || '')}" onchange="updateEventField(${evIdx}, 'startAt', this.value)">
-        </div>
-        <div class="col">
-          <label>終了日時</label>
-          <input type="datetime-local" value="${escapeAttr(ev.endAt || '')}" onchange="updateEventField(${evIdx}, 'endAt', this.value)">
-        </div>
-      </div>
-    `;
-    evContainer.appendChild(evDiv);
-  });
-
-  const scenesContainer = document.getElementById("editor-scenes-container");
-  const scenesHeading = document.getElementById("editor-story-scenes-heading");
-  scenesContainer.innerHTML = "";
-
-  const filteredScenes = activeEditorChapterId === "__ALL__"
-    ? currentScenario.scenes
-    : currentScenario.scenes.filter(s => s.chapterId === activeEditorChapterId);
-
-  if (scenesHeading) {
-    const chObj = currentScenario.chapters.find(c => c.id === activeEditorChapterId);
-    scenesHeading.textContent = activeEditorChapterId === "__ALL__"
-      ? `2. 全章のシーン一覧（全${filteredScenes.length}シーン）`
-      : `2. 『${chObj ? chObj.title : "選択中の章"}』のシーン一覧（${filteredScenes.length}シーン）`;
-  }
-
-  if (filteredScenes.length === 0) {
-    scenesContainer.innerHTML = `<div class="hint" style="margin-bottom:10px;">この章にはまだシーンがありません。下の「＋ 選択中の章に新しいシーンを追加」から作成してください。</div>`;
-  }
-
-  filteredScenes.forEach((sc) => {
-    const sIdx = currentScenario.scenes.indexOf(sc);
-    const div = document.createElement("div");
-    div.className = "scene-editor-block";
-
-    const chapOpts = currentScenario.chapters.map(c =>
-      `<option value="${escapeAttr(c.id)}" ${sc.chapterId === c.id ? "selected" : ""}>${escapeHTML(c.title)}</option>`
-    ).join("");
-
-    const lines = Array.isArray(sc.lines) ? sc.lines.filter(ln => ln.type !== "player") : [];
-    const linesHTML = lines.map((ln, lIdx) => {
-      const isNpc = ln.type === "npc";
-      const npcOpts = (currentScenario.npcs || []).map(n =>
-        `<option value="${escapeAttr(n.id)}" ${ln.npcId === n.id ? "selected" : ""}>${escapeHTML(n.name)}（${n.roleType === "sub" ? "サブ" : "メイン"}）</option>`
-      ).join("");
-      const selectedNpc = getNPCById(ln.npcId);
-      const exprList = (selectedNpc && selectedNpc.expressions) || DEFAULT_EXPR_DEFS;
-      const exprOpts = exprList.map(ex =>
-        `<option value="${escapeAttr(ex.key)}" ${(ln.exprKey || "normal") === ex.key ? "selected" : ""}>${escapeHTML(ex.label)}</option>`
-      ).join("");
-
-      return `
-        <div class="line-step-card">
-          <div class="row" style="justify-content:space-between; align-items:center;">
-            <strong>演出 #${lIdx + 1}</strong>
-            <div class="row">
-              ${lIdx > 0 ? `<button type="button" class="btn btn-sub" style="padding:2px 6px; font-size:0.72rem;" onclick="moveSceneLine(${sIdx}, ${lIdx}, -1)">↑</button>` : ""}
-              ${lIdx < lines.length - 1 ? `<button type="button" class="btn btn-sub" style="padding:2px 6px; font-size:0.72rem;" onclick="moveSceneLine(${sIdx}, ${lIdx}, 1)">↓</button>` : ""}
-              <button type="button" class="btn btn-danger" style="padding:2px 7px; font-size:0.72rem;" onclick="removeSceneLine(${sIdx}, ${lIdx})">削除</button>
-            </div>
-          </div>
-          <div class="row" style="margin-top:4px;">
-            <div class="col" style="max-width:170px;">
-              <label style="margin-top:0;">種別</label>
-              <select onchange="changeSceneLineType(${sIdx}, ${lIdx}, this.value)">
-                <option value="narration" ${!isNpc ? "selected" : ""}>地文・描写</option>
-                <option value="npc" ${isNpc ? "selected" : ""}>NPCセリフ</option>
-              </select>
-            </div>
-            ${isNpc ? `
-              <div class="col">
-                <label style="margin-top:0;">NPC</label>
-                <select onchange="updateSceneLine(${sIdx}, ${lIdx}, 'npcId', this.value)">${npcOpts}</select>
-              </div>
-              <div class="col" style="max-width:140px;">
-                <label style="margin-top:0;">表情</label>
-                <select onchange="updateSceneLine(${sIdx}, ${lIdx}, 'exprKey', this.value)">${exprOpts}</select>
-              </div>
-            ` : ""}
-          </div>
-          <label>本文</label>
-          <textarea style="min-height:52px;" oninput="updateSceneLine(${sIdx}, ${lIdx}, 'text', this.value)">${escapeHTML(ln.text || '')}</textarea>
-        </div>
-      `;
-    }).join("");
-
-    let choicesHTML = "";
-    if (sc.hasChoices && !sc.isEnding) {
-      choicesHTML = (sc.choices || []).map((ch, cIdx) => `
-        <div class="choice-editor-row">
-          <div class="row" style="justify-content:space-between; align-items:center;">
-            <strong>選択肢 #${cIdx + 1}</strong>
-            <button type="button" class="btn btn-danger" style="padding:2px 7px; font-size:0.72rem;" onclick="removeChoice(${sIdx}, ${cIdx})">削除</button>
-          </div>
-          <label>選択肢テキスト</label>
-          <input type="text" value="${escapeAttr(ch.label)}" oninput="updateChoice(${sIdx}, ${cIdx}, 'label', this.value)">
-          <div class="row">
-            <div class="col">
-              <label>遷移先シーンID</label>
-              <input type="text" value="${escapeAttr(ch.nextScene)}" oninput="updateChoice(${sIdx}, ${cIdx}, 'nextScene', this.value)">
-            </div>
-            <div class="col" style="display:flex; align-items:flex-end; padding-bottom:6px;">
-              <label style="margin:0;">
-                <input type="checkbox" ${ch.useStatCheck !== false ? "checked" : ""} onchange="updateChoice(${sIdx}, ${cIdx}, 'useStatCheck', this.checked); renderEditor();">
-                ステータス判定を行う
-              </label>
-            </div>
-          </div>
-          ${ch.useStatCheck !== false ? `
-            <div class="row">
-              <div class="col">
-                <label>判定能力</label>
-                <select onchange="updateChoice(${sIdx}, ${cIdx}, 'statKey', this.value)">
-                  <option value="str" ${ch.statKey === "str" ? "selected" : ""}>筋力</option>
-                  <option value="int" ${ch.statKey === "int" ? "selected" : ""}>知力</option>
-                  <option value="luk" ${ch.statKey === "luk" ? "selected" : ""}>運</option>
-                </select>
-              </div>
-              <div class="col">
-                <label>必要値（1〜10）</label>
-                <input type="number" min="1" max="10" value="${ch.statMin}" oninput="updateChoice(${sIdx}, ${cIdx}, 'statMin', parseInt(this.value,10)||1)">
-              </div>
-              <div class="col">
-                <label>失敗時シーンID</label>
-                <input type="text" value="${escapeAttr(ch.failScene || '')}" oninput="updateChoice(${sIdx}, ${cIdx}, 'failScene', this.value)">
-              </div>
-            </div>
-          ` : ""}
-        </div>
-      `).join("") + `<button type="button" class="btn btn-sub" style="padding:5px 10px; font-size:0.8rem; margin-top:6px;" onclick="addChoice(${sIdx})">＋ 選択肢を追加</button>`;
-    }
-
-    div.innerHTML = `
-      <div class="row" style="justify-content:space-between; align-items:center;">
-        <strong>シーン #${sIdx + 1}（ID: ${escapeHTML(sc.id)}）</strong>
-        ${currentScenario.scenes.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="removeEditorScene(${sIdx})">削除</button>` : ""}
-      </div>
-      <div class="row">
-        <div class="col">
-          <label>所属する章</label>
-          <select onchange="updateSceneField(${sIdx}, 'chapterId', this.value); renderEditor();">${chapOpts}</select>
-        </div>
-        <div class="col">
-          <label>シーンID</label>
-          <input type="text" value="${escapeAttr(sc.id)}" oninput="updateSceneField(${sIdx}, 'id', this.value)">
-        </div>
-        <div class="col">
-          <label>場所名</label>
-          <input type="text" value="${escapeAttr(sc.location)}" oninput="updateSceneField(${sIdx}, 'location', this.value)">
-        </div>
-      </div>
-      <label>シーン画像（背景＋シーン上部に表示）</label>
-      <div class="row" style="align-items:center;">
-        <input type="file" accept="image/*" style="font-size:0.75rem; max-width:240px;" onchange="uploadSceneImage(event, ${sIdx})">
-        ${sc.image ? `<button type="button" class="btn btn-sub" style="padding:3px 8px; font-size:0.72rem;" onclick="clearSceneImage(${sIdx})">画像をクリア</button>` : ""}
-      </div>
-      ${sc.image ? `<img class="editor-scene-thumb" src="${escapeAttr(sc.image)}" alt="${escapeAttr(sc.location)}">` : ""}
-
-      <div style="margin-top:10px;">
-        <strong style="font-size:0.86rem;">シーン内の演出（地文・NPCセリフ）</strong>
-        ${linesHTML}
-        <div class="row" style="margin-top:6px;">
-          <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.76rem;" onclick="addSceneLine(${sIdx}, 'narration')">＋ 地文を追加</button>
-          <button type="button" class="btn btn-sub" style="padding:4px 9px; font-size:0.76rem;" onclick="addSceneLine(${sIdx}, 'npc')">＋ NPCセリフを追加</button>
-        </div>
-      </div>
-
-      <div class="row" style="margin-top:10px;">
-        <div class="col">
-          <label><input type="checkbox" ${sc.isEnding ? "checked" : ""} onchange="updateSceneField(${sIdx}, 'isEnding', this.checked); if(this.checked){ currentScenario.scenes[${sIdx}].hasChoices = false; } renderEditor();"> エンディングシーンにする</label>
-        </div>
-        <div class="col">
-          <label><input type="checkbox" ${sc.hasChoices && !sc.isEnding ? "checked" : ""} ${sc.isEnding ? "disabled" : ""} onchange="updateSceneField(${sIdx}, 'hasChoices', this.checked); renderEditor();"> 選択肢（分岐・判定）を表示する</label>
-        </div>
-      </div>
-      ${sc.isEnding ? `<label>エンディングタイトル</label><input type="text" value="${escapeAttr(sc.endingTitle || '')}" oninput="updateSceneField(${sIdx}, 'endingTitle', this.value)">` : ""}
-      <div style="margin-top:8px;">${choicesHTML}</div>
-    `;
-    scenesContainer.appendChild(div);
-  });
+function addQAItem() {
+  if (!Array.isArray(currentScenario.qa)) currentScenario.qa = [];
+  currentScenario.qa.push({ q: "Q. 新しい質問", a: "A. 回答を入力してください。" });
+  renderQAEditor();
 }
-
-function addSceneLine(sIdx, type) {
-  const sc = currentScenario.scenes[sIdx];
-  if (!Array.isArray(sc.lines)) sc.lines = [];
-  const defaultNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
-  if (type === "npc") {
-    sc.lines.push({
-      type: "npc",
-      npcId: defaultNpc ? defaultNpc.id : "",
-      exprKey: (defaultNpc && defaultNpc.expressions && defaultNpc.expressions[0] && defaultNpc.expressions[0].key) || "normal",
-      text: "「……」"
-    });
-  } else {
-    sc.lines.push({ type: "narration", text: "" });
-  }
-  renderEditor();
+function removeQAItem(idx) {
+  currentScenario.qa.splice(idx, 1);
+  renderQAEditor();
 }
-function changeSceneLineType(sIdx, lIdx, newType) {
-  const sc = currentScenario.scenes[sIdx];
-  const oldLine = sc.lines[lIdx] || {};
-  const defaultNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
-  if (newType === "npc") {
-    sc.lines[lIdx] = {
-      type: "npc",
-      npcId: oldLine.npcId || (defaultNpc ? defaultNpc.id : ""),
-      exprKey: oldLine.exprKey || "normal",
-      text: oldLine.text || ""
-    };
-  } else {
-    sc.lines[lIdx] = { type: "narration", text: oldLine.text || "" };
-  }
-  renderEditor();
-}
-function updateSceneLine(sIdx, lIdx, key, val) {
-  const ln = currentScenario.scenes[sIdx].lines[lIdx];
-  if (!ln) return;
-  ln[key] = val;
-  if (key === "npcId") {
-    const npc = getNPCById(val);
-    if (npc) ln.exprKey = (npc.expressions && npc.expressions[0] && npc.expressions[0].key) || "normal";
-    renderEditor();
-  }
-}
-function moveSceneLine(sIdx, lIdx, delta) {
-  const lines = currentScenario.scenes[sIdx].lines;
-  const target = lIdx + delta;
-  if (target < 0 || target >= lines.length) return;
-  const tmp = lines[lIdx];
-  lines[lIdx] = lines[target];
-  lines[target] = tmp;
-  renderEditor();
-}
-function removeSceneLine(sIdx, lIdx) {
-  currentScenario.scenes[sIdx].lines.splice(lIdx, 1);
-  renderEditor();
-}
-
-function uploadSceneImage(event, sIdx) {
-  const file = event.target.files[0];
-  if (!file) return;
-  resizeImageFile(file, 640, 0.82, (dataUrl) => {
-    if (currentScenario.scenes[sIdx]) {
-      currentScenario.scenes[sIdx].image = dataUrl;
-      renderEditor();
-    }
-  });
-}
-function clearSceneImage(sIdx) {
-  if (currentScenario.scenes[sIdx]) {
-    currentScenario.scenes[sIdx].image = "";
-    renderEditor();
-  }
-}
-function addEditorScene() {
-  const num = currentScenario.scenes.length + 1;
-  const defaultChapId = (activeEditorChapterId && activeEditorChapterId !== "__ALL__" && currentScenario.chapters.some(c => c.id === activeEditorChapterId))
-    ? activeEditorChapterId
-    : ((currentScenario.chapters[0] && currentScenario.chapters[0].id) || "ch_01");
-  currentScenario.scenes.push({
-    id: "scene_" + num,
-    chapterId: defaultChapId,
-    location: "新しい場所",
-    image: "",
-    hasChoices: false,
-    lines: [{ type: "narration", text: "{name}は新しい場所にたどり着いた。" }],
-    isEnding: false,
-    endingTitle: "",
-    choices: []
-  });
-  renderEditor();
-}
-function removeEditorScene(sIdx) {
-  currentScenario.scenes.splice(sIdx, 1);
-  renderEditor();
-}
-function updateSceneField(sIdx, key, val) {
-  currentScenario.scenes[sIdx][key] = val;
-}
-function addChoice(sIdx) {
-  if (!currentScenario.scenes[sIdx].choices) currentScenario.scenes[sIdx].choices = [];
-  currentScenario.scenes[sIdx].choices.push({
-    label: "新しい選択肢", nextScene: currentScenario.scenes[0].id,
-    useStatCheck: true, statKey: "str", statMin: 5, failScene: ""
-  });
-  renderEditor();
-}
-function updateChoice(sIdx, cIdx, key, val) {
-  currentScenario.scenes[sIdx].choices[cIdx][key] = val;
-}
-function removeChoice(sIdx, cIdx) {
-  currentScenario.scenes[sIdx].choices.splice(cIdx, 1);
-  renderEditor();
-}
-
-function collectScenarioFromEditor() {
-  currentScenario.title = document.getElementById("ed-title").value.trim() || "無題のシナリオ";
-  currentScenario.author = document.getElementById("ed-author").value.trim() || "不明";
-  currentScenario.tags = document.getElementById("ed-tags").value;
-  currentScenario.description = document.getElementById("ed-description").value;
-  if (!currentScenario.charaPreset) currentScenario.charaPreset = { maxStatTotal: 15, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
-  currentScenario.charaPreset.maxStatTotal = clampNum(document.getElementById("ed-preset-max-total").value, 3, 30, 15);
-  currentScenario.charaPreset.stats = {
-    str: clampNum(document.getElementById("ed-preset-str").value, 1, 10, 5),
-    int: clampNum(document.getElementById("ed-preset-int").value, 1, 10, 5),
-    luk: clampNum(document.getElementById("ed-preset-luk").value, 1, 10, 5)
-  };
-  return normalizeScenario(currentScenario);
-}
-
-function applyEditorToPlay() {
-  const built = collectScenarioFromEditor();
-  startScenario(built, true, false);
-  activePlayStage = "game";
-  switchTab("play");
-}
-
-function exportScenarioJSON() {
-  const built = collectScenarioFromEditor();
-  const blob = new Blob([JSON.stringify(built, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = (built.title || "scenario") + ".json";
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function importScenarioJSON(event, goToHome = false) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const data = JSON.parse(e.target.result);
-      if (!data || !Array.isArray(data.scenes) || data.scenes.length === 0) {
-        alert("有効なシーンデータ（scenes配列）が含まれていません。");
-        return;
-      }
-      startScenario(data, true, true);
-      renderEditor();
-      renderQAEditor();
-      if (goToHome) {
-        switchTab("home");
-      } else {
-        activePlayStage = "entry";
-        switchTab("play");
-      }
-      alert(`シナリオ『${currentScenario.title}』を読み込みました！`);
-    } catch (err) {
-      alert("JSONファイルの読み込みに失敗しました。形式を確認してください。");
-    }
-  };
-  reader.readAsText(file);
-  event.target.value = "";
+function updateQAItem(idx, key, val) {
+  if (!currentScenario.qa[idx]) return;
+  currentScenario.qa[idx][key] = val;
 }
 
 function exportQAJSON() {
@@ -5983,9 +6371,7 @@ function importQAJSON(event) {
   reader.onload = (e) => {
     try {
       const parsed = JSON.parse(e.target.result);
-      const list = Array.isArray(parsed)
-        ? parsed
-        : (parsed && Array.isArray(parsed.qa) ? parsed.qa : null);
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.qa) ? parsed.qa : null);
       if (!list) {
         alert("Q&Aデータ（qa配列）が見つかりません。");
         return;
@@ -5994,14 +6380,87 @@ function importQAJSON(event) {
         q: String(item.q || "Q. 質問"),
         a: String(item.a || "A. 回答")
       }));
-      if (parsed && !Array.isArray(parsed) && parsed.qaLock) {
+      if (parsed && parsed.qaLock) {
         currentScenario.qaLock = normalizeLockObj(parsed.qaLock);
       }
       renderQAEditor();
       renderQATab();
-      alert(`Q&Aを更新しました（全${currentScenario.qa.length}件）。`);
+      alert(`Q&Aを ${currentScenario.qa.length}件 読み込み更新しました！`);
     } catch (err) {
       alert("Q&A JSONの読み込みに失敗しました。");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+// ==================== シナリオJSON書き出し＆読み込み ====================
+function collectEditorScenario() {
+  const prevLock = currentScenario.lock || { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
+  const prevQaLock = currentScenario.qaLock || { locked: false, pinHash: "", pinHintPlain: "" };
+  const prevPreset = currentScenario.charaPreset || { useStats: true, maxStatTotal: 15, statItems: DEFAULT_STAT_ITEMS, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
+  const updated = {
+    ...currentScenario,
+    title: document.getElementById("ed-title").value.trim() || "無題のシナリオ",
+    author: document.getElementById("ed-author").value.trim() || "不明",
+    tags: document.getElementById("ed-tags").value,
+    description: document.getElementById("ed-description").value,
+    detailImage: currentScenario.detailImage || "",
+    titleLogo: currentScenario.titleLogo || "",
+    lock: { ...prevLock },
+    qaLock: { ...prevQaLock },
+    charaPreset: {
+      ...prevPreset,
+      useStats: isStatsEnabled(),
+      maxStatTotal: clampNum(document.getElementById("ed-preset-max-total").value, 1, 999, prevPreset.maxStatTotal || 15),
+      statItems: getStatItems(),
+      customFields: prevPreset.customFields || []
+    }
+  };
+  return normalizeScenario(updated);
+}
+
+function applyEditorToPlay() {
+  const built = collectEditorScenario();
+  startScenario(built, true, false);
+  activePlayStage = "game";
+  activePlaySubtab = "story";
+  switchTab("play");
+}
+
+function exportScenarioJSON() {
+  const built = collectEditorScenario();
+  const payload = { type: "async_rp_scenario", ...built };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = (built.title || "scenario") + "_scenario.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importScenarioJSON(event, goToPlayAfterLoad = false) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data || !Array.isArray(data.scenes) || data.scenes.length === 0) {
+        alert("正しいシナリオJSON形式ではありません（scenesが必要です）。");
+        return;
+      }
+      startScenario(data, true, false);
+      renderEditor();
+      renderQAEditor();
+      alert(`シナリオ『${currentScenario.title}』を読み込みました！`);
+      if (goToPlayAfterLoad) {
+        activePlayStage = "entry";
+        switchTab("play");
+      }
+    } catch (err) {
+      alert("JSONファイルの読み込みに失敗しました。");
     }
   };
   reader.readAsText(file);
@@ -6016,7 +6475,11 @@ function escapeHTML(str) {
     .replace(/"/g, "&quot;");
 }
 function escapeAttr(str) {
-  return escapeHTML(str).replace(/'/g, "&#39;");
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 </script>
 </body>
