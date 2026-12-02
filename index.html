@@ -1382,6 +1382,25 @@
     box-shadow: 0 0 0 1px rgba(108, 140, 255, 0.55);
     background: rgba(108, 140, 255, 0.14);
   }
+  .tree-scene-node.is-scene-collapsed .tree-route-badges {
+    display: none;
+  }
+  .tree-scene-node.is-scene-collapsed {
+    opacity: 0.78;
+    border-style: dashed;
+  }
+  .collapsed-scene-editor-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 18px;
+    margin: 10px 0;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+  }
+  .collapsed-scene-editor-notice span { color: var(--subtext); font-size: 0.88rem; }
   .tree-node-main {
     display: flex;
     align-items: center;
@@ -1697,6 +1716,36 @@
   }
 
 
+  /* 分岐マップ */
+  .branch-map-overlay { position:fixed; inset:0; z-index:10050; background:rgba(5,8,15,.94); display:flex; flex-direction:column; color:var(--text); }
+  .branch-map-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--border); }
+  .branch-map-header-title { min-width:180px; }
+  .branch-map-header-title strong { font-size:1.02rem; color:var(--accent); }
+  .branch-map-controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .branch-map-viewport { flex:1; min-height:0; overflow:auto; padding:18px; background:radial-gradient(circle at 1px 1px,rgba(150,165,200,.12) 1px,transparent 0); background-size:22px 22px; }
+  .branch-map-scaled { position:relative; }
+  .branch-map-world { position:absolute; left:0; top:0; transform-origin:top left; }
+  .branch-map-edges { position:absolute; inset:0; overflow:visible; pointer-events:none; }
+  .branch-map-edge { fill:none; stroke:#8497c7; stroke-width:2.2; opacity:.82; }
+  .branch-map-edge.role { stroke:#52c5a5; }
+  .branch-map-edge.fail { stroke:#e47b8b; stroke-dasharray:6 4; }
+  .branch-map-edge-label { font-size:11px; fill:#e4e9f8; paint-order:stroke; stroke:#111827; stroke-width:4px; stroke-linejoin:round; text-anchor:middle; }
+  .branch-map-node { position:absolute; width:210px; min-height:82px; box-sizing:border-box; padding:10px 12px; border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:10px; background:linear-gradient(145deg,#242c40,#171d2b); color:#f4f6ff; box-shadow:0 5px 16px rgba(0,0,0,.28); text-align:left; cursor:pointer; transition:border-color .15s,transform .15s,box-shadow .15s; }
+  .branch-map-node:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,0,0,.4); }
+  .branch-map-node.is-start { border-left-color:#54c993; }
+  .branch-map-node.is-ending { border-left-color:#e2b95e; }
+  .branch-map-node-id { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:.7rem; color:#b7c5e8; margin-bottom:5px; }
+  .branch-map-node-title { display:block; font-size:.88rem; line-height:1.35; font-weight:800; overflow-wrap:anywhere; }
+  .branch-map-node-chapter { display:block; margin-top:5px; font-size:.68rem; color:#aab4cc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .branch-map-pill { display:inline-block; padding:1px 6px; border-radius:999px; font-size:.62rem; background:rgba(84,201,147,.18); color:#8fe0b6; }
+  .branch-map-empty { padding:40px 20px; text-align:center; color:var(--subtext); }
+  .branch-map-legend { display:flex; flex-wrap:wrap; gap:12px; padding:8px 16px; background:var(--panel); border-top:1px solid var(--border); color:var(--subtext); font-size:.72rem; }
+  .branch-map-legend span { display:inline-flex; align-items:center; gap:5px; }
+  .branch-map-legend i { display:inline-block; width:18px; height:3px; border-radius:3px; background:#8497c7; }
+  .branch-map-legend i.role { background:#52c5a5; }
+  .branch-map-legend i.fail { background:#e47b8b; }
+  @media(max-width:650px) { .branch-map-header { padding:9px 10px; } .branch-map-viewport { padding:10px; } .branch-map-node { width:185px; } }
+
   /* シナリオ編集モード切替・ビジュアル編集 */
   .scene-edit-mode-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin:10px 0; padding:10px; background:var(--panel-light); border:1px solid var(--border); border-radius:10px; }
   .scene-edit-mode-switch { display:flex; flex-wrap:wrap; gap:6px; }
@@ -1719,6 +1768,73 @@
   .scene-visual-line-item.line-type-npc { --line-type-color:#45b89a; }
   .scene-visual-line-item.line-type-choice { --line-type-color:#d5a34b; }
   @media(max-width:850px) { .scene-visual-editor { grid-template-columns:1fr; } .scene-visual-stage,.scene-visual-stage-inner { min-height:280px; } }
+
+
+  /* ノベルゲーム表示：編集プレビューと本編で共通の画面構造 */
+  .novel-stage, .scene-visual-stage {
+    position:relative; width:100%; aspect-ratio:16 / 9; min-height:320px; max-height: min(68vw, 620px);
+    overflow:hidden; isolation:isolate; border:1px solid var(--border); border-radius:12px;
+    background-color:#111827; background-size:cover; background-position:center; background-repeat:no-repeat;
+  }
+  .novel-stage-shade {
+    content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+    background:linear-gradient(180deg,rgba(5,8,15,.04) 20%,rgba(5,8,15,.12) 48%,rgba(5,8,15,.82) 100%);
+  }
+  .novel-stage-content, .scene-visual-stage-inner {
+    position:absolute; inset:0; z-index:1; min-height:0; padding:clamp(12px,2.4vw,26px);
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .novel-stage .chat-msg-row, .scene-visual-stage .chat-msg-row {
+    display:block; width:100%; min-height:100%; position:relative;
+  }
+  .novel-stage .chat-avatar.npc-draggable, .scene-visual-stage .chat-avatar.npc-draggable {
+    height:calc(68% * var(--npc-scale, 1)) !important; max-height:90%; max-width:55%;
+    width:auto !important; user-select:none; -webkit-user-drag:none; pointer-events:none;
+  }
+  .novel-stage .chat-avatar, .scene-visual-stage .chat-avatar {
+    position:absolute; left:clamp(10px,5vw,64px); bottom:clamp(105px,17%,150px);
+    width:auto !important; height:68% !important; max-width:48%; object-fit:contain;
+    object-position:bottom center; border:0; border-radius:0; background:transparent;
+    filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));
+  }
+  .novel-stage .chat-bubble-wrap, .scene-visual-stage .chat-bubble-wrap {
+    position:absolute; left:0; right:0; bottom:0; z-index:2; width:100%;
+    padding:clamp(10px,1.8vw,18px); border:1px solid rgba(255,255,255,.55);
+    border-radius:12px; background:rgba(10,14,28,.91); color:#fff;
+    box-shadow:0 8px 28px rgba(0,0,0,.38); backdrop-filter:blur(7px);
+  }
+  .novel-stage .chat-speaker-meta, .scene-visual-stage .chat-speaker-meta {
+    display:table; margin:-30px 0 8px; padding:5px 14px; border:1px solid rgba(255,255,255,.55);
+    border-radius:8px 8px 0 0; background:rgba(20,30,52,.96); color:#ffe49a;
+    font-size:clamp(.82rem,1.4vw,1rem); text-shadow:none;
+  }
+  .novel-stage .chat-bubble, .scene-visual-stage .chat-bubble {
+    padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+    font-size:clamp(1rem,2vw,1.35rem); line-height:1.7;
+  }
+  .novel-stage .narration-box, .scene-visual-stage .scene-visual-dialogue {
+    width:100%; max-height:42%; overflow:auto; padding:clamp(12px,2vw,22px);
+    border:1px solid rgba(255,255,255,.55); border-radius:12px;
+    background:rgba(10,14,28,.91); color:#fff; box-shadow:0 8px 28px rgba(0,0,0,.38);
+  }
+  .novel-stage .inline-choice-prompt-box {
+    width:100%; padding:16px; border-radius:12px; background:rgba(10,14,28,.92); color:#fff;
+  }
+  .novel-stage .line-inline-image-box, .scene-visual-stage .line-inline-image-box {
+    max-height:120px; margin-top:8px; padding:3px; background:transparent; border:0;
+  }
+  .novel-stage .line-inline-image-box img, .scene-visual-stage .line-inline-image-box img { max-height:110px; }
+  #map-detail-image-wrap { position:relative; overflow:hidden; }
+  #map-detail-image-wrap #map-detail-image { display:block; width:100%; }
+  .map-background-cast { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .map-background-cast img { position:absolute; bottom:2%; width:auto; height:42%; max-width:22%; object-fit:contain; filter:drop-shadow(0 3px 5px rgba(0,0,0,.45)); }
+  #stage-image-wrap { display:none !important; }
+  #stage-chat-stream { margin-top:8px; min-height:0; }
+  @media(max-width:850px) {
+    .novel-stage, .scene-visual-stage { aspect-ratio:4 / 3; min-height:280px; max-height:none; }
+    .novel-stage .chat-avatar, .scene-visual-stage .chat-avatar { height:57% !important; bottom:32%; }
+    .novel-stage .chat-bubble-wrap, .scene-visual-stage .chat-bubble-wrap { padding:10px 12px; }
+  }
 
   /* スマホ向け最適化 */
   @media (max-width: 600px) {
@@ -2155,6 +2271,7 @@
                 <div class="location-tag" id="map-detail-name">エリア名</div>
                 <div id="map-detail-image-wrap" class="scene-image-box" style="display:none;">
                   <img id="map-detail-image" src="" alt="マップエリア画像">
+                  <div id="map-background-cast" class="map-background-cast" aria-hidden="true"></div>
                 </div>
                 <div class="scene-text" id="map-detail-desc"></div>
 
@@ -2193,7 +2310,7 @@
                   </label>
                   <label class="spot-check-item" style="margin:0;">
                     <input type="checkbox" id="play-show-ended-events" onchange="renderEventTab()">
-                    <span>開催前・終了済みも表示する</span>
+                    <span>終了済み・開始前も表示する</span>
                   </label>
                 </div>
               </div>
@@ -2232,6 +2349,13 @@
                 <input type="text" id="pe-title-input" placeholder="例：焚き火のそばの小さな相談会">
                 <label>イベント内容</label>
                 <textarea id="pe-content-input" style="min-height:68px;" placeholder="イベントの内容や交流シチュエーションを記入してください（{name}などのタグも使えます）"></textarea>
+                <label>指定ハッシュタグ（任意）</label>
+                <input type="text" id="pe-hashtag-input" placeholder="#イベントタグ">
+                <div class="row" style="margin-top:6px;">
+                  <div class="col"><label style="margin-top:0;">開催開始日時（任意）</label><input type="datetime-local" id="pe-start-input"></div>
+                  <div class="col"><label style="margin-top:0;">開催終了日時（任意）</label><input type="datetime-local" id="pe-end-input"></div>
+                </div>
+                <div class="hint">個人イベントはストーリー進行度では終了せず、設定した終了日時で自動的に終了します。</div>
                 <label>イベント画像（任意）</label>
                 <div class="row" style="align-items:center;">
                   <input type="file" id="pe-image-file" accept="image/*" style="font-size:0.78rem; max-width:260px;" onchange="uploadPersonalEventFormImage(event)">
@@ -2598,7 +2722,10 @@
             <div id="editor-selected-chapter-controls" style="margin-top:10px;"></div>
           </div>
 
-          <h3 id="editor-story-scenes-heading">2. 選択中の章のシーン編集（左ツリーで選択 → 右に1シーン表示）</h3>
+          <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;">
+            <h3 id="editor-story-scenes-heading" style="margin:0;">2. 選択中の章のシーン編集（左ツリーで選択 → 右に1シーン表示）</h3>
+            <button type="button" class="btn btn-plaza" onclick="openBranchMap()">◇ 分岐マップを開く</button>
+          </div>
 
           <div class="story-editor-workspace">
             <aside class="story-editor-left-pane">
@@ -3315,6 +3442,15 @@ let recommendedNextChapterId = null;
 const autoRouteTriggeredInCycle = new Set();
 
 const collapsedSceneGroups = new Set();
+const collapsedSceneIds = new Set();
+let editorUndoStack = [];
+let editorRedoStack = [];
+let editorHistoryPendingBefore = null;
+let editorHistoryLastCommitAt = 0;
+let editorHistoryReady = false;
+let editorHistoryRestoring = false;
+let editorHistoryCaptureBound = false;
+
 const selectedSceneIndices = new Set();
 const UNGROUPED_KEY = "__UNGROUPED__";
 const EDITOR_DRAFT_STORAGE_KEY = "async_rp_editor_draft_v17_2";
@@ -3322,6 +3458,8 @@ let editorDraftSaveTimer = null;
 let focusedEditorSceneIdx = null;
 let editorSceneEditMode = "list";
 let focusedEditorLineIdx = 0;
+let branchMapZoom = 1;
+let branchMapWorldSize = { width: 1200, height: 700 };
 
 let activeTabName = "home";
 let activePlayStage = "entry";
@@ -3336,6 +3474,114 @@ const mapDrawnLineMap = new Map();
 
 let activeGlossaryGenre = "__ALL__";
 let glossarySearchQuery = "";
+
+// ==================== Undo / Redo（シナリオ全体スナップショット方式） ====================
+function getEditorHistorySnapshot() {
+  try { return JSON.stringify(currentScenario); } catch (e) { return null; }
+}
+function initEditorHistory() {
+  const initial = getEditorHistorySnapshot();
+  editorUndoStack = initial ? [initial] : [];
+  editorRedoStack = [];
+  editorHistoryPendingBefore = null;
+  editorHistoryReady = true;
+  updateEditorHistoryButtons();
+  if (editorHistoryCaptureBound) return;
+  editorHistoryCaptureBound = true;
+  // inline handlerより先に編集前の状態を取得する
+  document.addEventListener('input', captureEditorHistoryBefore, true);
+  document.addEventListener('change', captureEditorHistoryBefore, true);
+  document.addEventListener('click', captureEditorHistoryBefore, true);
+}
+function captureEditorHistoryBefore(event) {
+  if (!editorHistoryReady || !event.target || !event.target.closest('#editor-scenes-container')) return;
+  if (editorHistoryPendingBefore === null) editorHistoryPendingBefore = getEditorHistorySnapshot();
+}
+function commitEditorHistoryChange() {
+  if (!editorHistoryReady || editorHistoryRestoring || editorHistoryPendingBefore === null) return;
+  const before = editorHistoryPendingBefore;
+  editorHistoryPendingBefore = null;
+  const after = getEditorHistorySnapshot();
+  if (!before || !after || before === after) return;
+  const now = Date.now();
+  const last = editorUndoStack[editorUndoStack.length - 1];
+  if (editorUndoStack.length === 0) {
+    editorUndoStack.push(before);
+    editorUndoStack.push(after);
+  } else if (now - editorHistoryLastCommitAt > 450 || editorUndoStack.length <= 1) {
+    // 履歴には「変更後」の状態を積む。Undo時に現在状態をpopして一つ前へ戻す。
+    if (last !== before) editorUndoStack.push(before);
+    if (editorUndoStack[editorUndoStack.length - 1] !== after) editorUndoStack.push(after);
+  } else if (last === before) {
+    // 短時間の連続入力は直近スナップショットを更新して一操作にまとめる。
+    editorUndoStack[editorUndoStack.length - 1] = after;
+  } else {
+    editorUndoStack.push(before);
+    editorUndoStack.push(after);
+  }
+  if (editorUndoStack.length > 60) editorUndoStack.splice(0, editorUndoStack.length - 60);
+  editorHistoryLastCommitAt = now;
+  editorRedoStack = [];
+  updateEditorHistoryButtons();
+}
+function commitEditorHistoryCheckpoint(beforeSnapshot) {
+  if (!editorHistoryReady || editorHistoryRestoring) return;
+  const before = beforeSnapshot || editorHistoryPendingBefore;
+  const after = getEditorHistorySnapshot();
+  editorHistoryPendingBefore = null;
+  if (!before || !after || before === after) return;
+  const last = editorUndoStack[editorUndoStack.length - 1];
+  if (editorUndoStack.length === 0) editorUndoStack.push(before);
+  else if (last !== before) editorUndoStack.push(before);
+  if (editorUndoStack[editorUndoStack.length - 1] !== after) editorUndoStack.push(after);
+  if (editorUndoStack.length > 60) editorUndoStack.splice(0, editorUndoStack.length - 60);
+  editorHistoryLastCommitAt = Date.now();
+  editorRedoStack = [];
+  updateEditorHistoryButtons();
+}
+function updateEditorHistoryButtons() {
+  const undo = document.getElementById('editor-undo-btn');
+  const redo = document.getElementById('editor-redo-btn');
+  if (undo) undo.disabled = editorUndoStack.length <= 1;
+  if (redo) redo.disabled = editorRedoStack.length === 0;
+}
+function restoreEditorHistorySnapshot(snapshot) {
+  try {
+    editorHistoryRestoring = true;
+    const parsed = JSON.parse(snapshot);
+    if (!parsed || !Array.isArray(parsed.scenes)) return false;
+    currentScenario = normalizeScenario(parsed);
+    const activeChapterExists = currentScenario.chapters.some(c => c.id === activeEditorChapterId);
+    if (!activeChapterExists) activeEditorChapterId = currentScenario.chapters[0]?.id || '';
+    focusedEditorSceneIdx = Math.min(Math.max(0, Number(focusedEditorSceneIdx) || 0), Math.max(0, currentScenario.scenes.length - 1));
+    focusedEditorLineIdx = 0;
+    renderEditorChaptersSelect();
+    renderEditorScenes();
+    if (typeof renderNPCs === 'function') renderNPCs();
+    if (typeof renderSceneHierarchyTree === 'function') renderSceneHierarchyTree(currentScenario.scenes.filter(s => s.chapterId === activeEditorChapterId));
+    scheduleEditorDraftSave();
+    return true;
+  } catch (e) { console.warn('履歴の復元に失敗しました', e); return false; }
+  finally { editorHistoryRestoring = false; editorHistoryPendingBefore = null; }
+}
+function undoEditorChange() {
+  if (editorUndoStack.length <= 1) return;
+  const current = getEditorHistorySnapshot();
+  editorRedoStack.push(current);
+  editorUndoStack.pop();
+  const target = editorUndoStack[editorUndoStack.length - 1];
+  if (!restoreEditorHistorySnapshot(target)) return;
+  updateEditorHistoryButtons();
+}
+function redoEditorChange() {
+  if (!editorRedoStack.length) return;
+  const target = editorRedoStack.pop();
+  const current = getEditorHistorySnapshot();
+  if (editorUndoStack[editorUndoStack.length - 1] !== current) editorUndoStack.push(current);
+  editorUndoStack.push(target);
+  if (!restoreEditorHistorySnapshot(target)) return;
+  updateEditorHistoryButtons();
+}
 
 // ==================== ローカル下書き保存（エディタ用） ====================
 function showEditorDraftStatus(msg) {
@@ -3364,6 +3610,7 @@ function saveEditorDraftNow() {
 }
 
 function scheduleEditorDraftSave() {
+  commitEditorHistoryChange();
   if (editorDraftSaveTimer) clearTimeout(editorDraftSaveTimer);
   editorDraftSaveTimer = setTimeout(() => {
     saveEditorDraftNow();
@@ -3793,6 +4040,9 @@ function normalizeNPC(raw, idx) {
     name: String(n.name || ("NPC " + (idx + 1))),
     profile: String(n.profile || ""),
     fullbodyImage: String(n.fullbodyImage || ""),
+    visualPosX: Math.max(-45, Math.min(45, Number(n.visualPosX) || 0)),
+    visualPosY: Math.max(-25, Math.min(35, Number(n.visualPosY) || 0)),
+    visualScale: Math.max(50, Math.min(160, Number(n.visualScale) || 100)),
     expressions: normalizeExpressions(n.expressions, n.images)
   };
 }
@@ -3984,7 +4234,8 @@ function normalizeScenario(raw) {
     endAfterSceneId: String(ev.endAfterSceneId || ""),
     isLimited: !!ev.isLimited,
     startAt: String(ev.startAt || ""),
-    endAt: String(ev.endAt || "")
+    endAt: String(ev.endAt || ""),
+    hashtag: String(ev.hashtag || "")
   })) : [];
 
   copy.glossary = Array.isArray(copy.glossary) ? copy.glossary.map(item => ({
@@ -4580,12 +4831,15 @@ function normalizePersonalEvent(ev, idx) {
     id: String(e.id || ("pe_" + Date.now() + "_" + (idx || 0) + "_" + Math.random().toString(36).slice(2, 5))),
     creatorType: e.creatorType === "guest" ? "guest" : "self",
     creatorId: String(e.creatorId || ""),
-    creatorName: String(e.creatorName || charaData.name || "探索者"),
+    creatorName: String(e.creatorName || (charaData && charaData.name) || "探索者"),
     parentEventId: String(e.parentEventId || ""),
     parentEventTitle: String(e.parentEventTitle || ""),
     title: String(e.title || "無題の個人イベント"),
     content: String(e.content || ""),
     image: String(e.image || ""),
+    hashtag: String(e.hashtag || ""),
+    startAt: String(e.startAt || ""),
+    endAt: String(e.endAt || ""),
     createdAt: String(e.createdAt || new Date().toISOString())
   };
 }
@@ -6038,6 +6292,35 @@ function evaluateSceneRoleAutoRoutes(scene) {
   return null;
 }
 
+// NPCセリフの表示HTMLをプレビューとプレイ画面で共有する。
+function buildNPCDialogueHTML(line, npc, exprObj) {
+  const useLineOverride = !!(line && line.visualOverride);
+  const x = Math.max(-45, Math.min(45, Number(useLineOverride ? line.visualPosX : npc && npc.visualPosX) || 0));
+  const y = Math.max(-25, Math.min(35, Number(useLineOverride ? line.visualPosY : npc && npc.visualPosY) || 0));
+  const scale = Math.max(50, Math.min(160, Number(useLineOverride ? line.visualScale : npc && npc.visualScale) || 100));
+  const imageStyle = `--npc-scale:${scale / 100};left:calc(50% + ${x}%);bottom:calc(22% + ${y}%);transform:translateX(-50%);object-fit:contain;`;
+
+  const npcName = npc ? npc.name : "NPC";
+  const exprLabel = exprObj ? exprObj.label : "通常";
+  const image = (exprObj && exprObj.img) || DEFAULT_IMAGES.npc;
+  return `
+    <div class="chat-msg-row">
+      <img class="chat-avatar npc-draggable" draggable="false" style="${imageStyle}" src="${escapeAttr(image)}" alt="${escapeAttr(npcName)}">
+      <div class="chat-bubble-wrap">
+        <div class="chat-speaker-meta">${escapeHTML(npcName)}</div>
+        <div class="chat-bubble">${escapeHTML(formatText(line && line.text))}</div>
+        ${buildLineImageHTML(line, `${npcName}（${exprLabel}）`)}
+      </div>
+    </div>
+  `;
+}
+
+// ビジュアル編集と本編プレイで共通のノベルゲーム画面フレームを使用する。
+function buildNovelStageHTML(scene, contentHTML) {
+  const bg = scene && scene.image ? `background-image:url('${escapeAttr(scene.image)}');` : "";
+  return `<div class="novel-stage" style="${bg}"><div class="novel-stage-shade"></div><div class="novel-stage-content">${contentHTML}</div></div>`;
+}
+
 function renderScene() {
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
@@ -6153,16 +6436,7 @@ function renderScene() {
       const npc = getNPCById(ln.npcId);
       const npcName = npc ? npc.name : "NPC";
       const exprObj = getExprByKey(ln.exprKey, npc ? npc.expressions : DEFAULT_EXPR_DEFS);
-      streamEl.innerHTML = `
-        <div class="chat-msg-row">
-          <img class="chat-avatar" src="${escapeAttr(exprObj.img || DEFAULT_IMAGES.npc)}" alt="${escapeAttr(npcName)}">
-          <div class="chat-bubble-wrap">
-            <div class="chat-speaker-meta">${escapeHTML(npcName)}（${escapeHTML(exprObj.label)}）</div>
-            <div class="chat-bubble">${escapeHTML(formatText(ln.text))}</div>
-            ${buildLineImageHTML(ln, `${npcName}（${exprObj.label}）`)}
-          </div>
-        </div>
-      `;
+      streamEl.innerHTML = buildNPCDialogueHTML(ln, npc, exprObj);
       if (!isLastLine) {
         nextBtn.disabled = false;
         nextBtn.textContent = "すすむ →";
@@ -6199,6 +6473,14 @@ function renderScene() {
         }
       }
     }
+  }
+
+  // プレイ画面も編集プレビューと同じノベルゲーム用ステージ構造に統一する。
+  if (totalLines > 0) {
+    const activeLine = lines[storyLineState.lineIndex] || null;
+    streamEl.innerHTML = buildNovelStageHTML(scene, streamEl.innerHTML);
+  } else {
+    streamEl.innerHTML = buildNovelStageHTML(scene, streamEl.innerHTML);
   }
 
   if (activeInlineChoiceLine) {
@@ -6832,6 +7114,14 @@ function renderMapTab() {
   const targetsContainer = document.getElementById("map-interact-targets");
   const resultCard = document.getElementById("map-interact-result");
   const entities = getEntitiesForMapSpot(curSpot, selectedMapSpotIdx);
+  const cast = document.getElementById("map-background-cast");
+  if (cast) {
+    const castEntities = entities.filter(ent => ent.kind === "npc" || ent.kind === "guest");
+    cast.innerHTML = castEntities.map((ent, i) => {
+      const left = castEntities.length === 1 ? 50 : 14 + (72 * i / Math.max(1, castEntities.length - 1));
+      return `<img src="${escapeAttr(ent.avatar)}" alt="" style="left:${left}%;z-index:${i + 1};">`;
+    }).join("");
+  }
 
   targetsContainer.innerHTML = "";
   if (entities.length === 0) {
@@ -6990,8 +7280,8 @@ function createPersonalEvent() {
   }
 
   let creatorType = "self";
-  let creatorId = charaData.id;
-  let creatorName = charaData.name;
+  let creatorId = (charaData && charaData.id) || "self";
+  let creatorName = (charaData && charaData.name) || "探索者";
   if (creatorSel && creatorSel.value) {
     const parts = creatorSel.value.split("::");
     creatorType = parts[0] === "guest" ? "guest" : "self";
@@ -7000,7 +7290,7 @@ function createPersonalEvent() {
       const foundGuest = otherCharacters.find(g => g.id === creatorId);
       creatorName = foundGuest ? foundGuest.name : "他キャラ";
     } else {
-      creatorName = charaData.name;
+      creatorName = (charaData && charaData.name) || "探索者";
     }
   }
 
@@ -7017,23 +7307,41 @@ function createPersonalEvent() {
     title: title || "無題の個人イベント",
     content,
     image: pendingPersonalEventImage || "",
+    hashtag: (document.getElementById("pe-hashtag-input") || {}).value || "",
+    startAt: (document.getElementById("pe-start-input") || {}).value || "",
+    endAt: (document.getElementById("pe-end-input") || {}).value || "",
     createdAt: new Date().toISOString()
   });
 
   personalEvents.unshift(newItem);
-  savePersonalEventsToStorage();
+  const saved = savePersonalEventsToStorage();
+  if (!saved) {
+    personalEvents.shift();
+    alert("個人イベントを保存できませんでした。ブラウザの保存容量を確認してください。");
+    return;
+  }
 
   if (titleInp) titleInp.value = "";
   if (contentInp) contentInp.value = "";
+  ["pe-hashtag-input", "pe-start-input", "pe-end-input"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
   clearPersonalEventFormImage();
   togglePersonalEventForm(false);
   renderEventTab();
 }
 
 function deletePersonalEvent(eventId) {
-  if (!confirm("この個人イベントを削除しますか？")) return;
-  personalEvents = personalEvents.filter(ev => ev.id !== eventId);
-  savePersonalEventsToStorage();
+  const targetId = String(eventId || "");
+  if (!targetId) return;
+  const before = personalEvents.slice();
+  const next = before.filter(ev => String(ev && ev.id || "") !== targetId);
+  if (next.length === before.length) return;
+  personalEvents = next;
+  const saved = savePersonalEventsToStorage();
+  if (!saved) {
+    personalEvents = before;
+    alert("個人イベントを削除できませんでした。保存容量またはブラウザの保存設定を確認してください。");
+    return;
+  }
   renderEventTab();
 }
 
@@ -7100,7 +7408,9 @@ function renderEventTab() {
     const events = currentScenario.events || [];
     const visibleEvents = events.filter(ev => {
       const st = getEventAvailability(ev);
-      return showEnded || st.available;
+      const notStarted = st.badgeText === "開催前" || st.badgeText === "発生前";
+      const ended = !st.available && !notStarted;
+      return st.available || (showEnded && ended);
     });
 
     if (visibleEvents.length === 0) {
@@ -7108,7 +7418,7 @@ function renderEventTab() {
       p.className = "hint";
       p.textContent = events.length === 0
         ? "このシナリオにはまだイベントが登録されていません。"
-        : "現在参加可能なシナリオイベントはありません（「開催前・終了済みも表示する」をオンにすると一覧を確認できます）。";
+        : "現在参加可能なシナリオイベントはありません（「終了済み・開始前も表示する」をオンにすると一覧を確認できます）。";
       container.appendChild(p);
     } else {
       visibleEvents.forEach(ev => {
@@ -7130,9 +7440,9 @@ function renderEventTab() {
         card.innerHTML = `
           <div>
             <strong>${escapeHTML(formatText(ev.title))}</strong>
-            <span class="event-status-badge ${st.badgeClass}">${escapeHTML(st.badgeText)}</span>
+            <span class="event-status-badge ${st.available ? "active-ev" : "ended-ev"}">${st.available ? "開催中" : "終了"}</span>
           </div>
-          <div class="hint" style="margin-top:2px;">状態：${escapeHTML(st.reason)}</div>
+          ${ev.hashtag ? `<div class="hint" style="margin-top:4px;">指定タグ：${escapeHTML(ev.hashtag)}</div>` : ""}
           ${imgHtml}
           <div class="scene-text" style="margin-top:8px;">${escapeHTML(formatText(ev.content))}</div>
           ${linkedHtml}
@@ -7154,7 +7464,14 @@ function renderPersonalEventsSection() {
     return;
   }
 
-  listContainer.innerHTML = personalEvents.map(pe => {
+  const showEnded = !!(document.getElementById("play-show-ended-events") || {}).checked;
+  listContainer.innerHTML = personalEvents.filter(pe => {
+    const start = pe.startAt ? Date.parse(pe.startAt) : NaN;
+    const end = pe.endAt ? Date.parse(pe.endAt) : NaN;
+    const future = Number.isFinite(start) && Date.now() < start;
+    const ended = Number.isFinite(end) && Date.now() > end;
+    return !future && (showEnded || !ended);
+  }).map(pe => {
     const parentEv = pe.parentEventId
       ? (currentScenario.events || []).find(e => e.id === pe.parentEventId)
       : null;
@@ -7165,17 +7482,27 @@ function renderPersonalEventsSection() {
     const imgHtml = pe.image
       ? `<div class="scene-image-box"><img src="${escapeAttr(pe.image)}" alt="${escapeAttr(pe.title)}"></div>`
       : "";
+    const now = Date.now();
+    const peStart = pe.startAt ? Date.parse(pe.startAt) : NaN;
+    const peEnd = pe.endAt ? Date.parse(pe.endAt) : NaN;
+    const peStarted = !Number.isFinite(peStart) || now >= peStart;
+    const peEnded = Number.isFinite(peEnd) && now > peEnd;
+    const peStatus = peEnded ? "終了" : "開催中";
+    const peDateText = [pe.startAt ? `開始：${pe.startAt.replace("T", " ")}` : "", pe.endAt ? `終了：${pe.endAt.replace("T", " ")}` : ""].filter(Boolean).join(" / ");
 
     return `
       <div class="event-card personal-ev-card">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
           <div>
             <strong>${escapeHTML(formatText(pe.title))}</strong>
+            <span class="event-status-badge ${peEnded ? "ended-ev" : "active-ev"}">${peStatus}</span>
             <span class="event-status-badge personal-ev">作成者：${escapeHTML(pe.creatorName)}</span>
             ${parentLabel ? `<span class="event-status-badge parent-link-ev">${escapeHTML(parentLabel)}</span>` : ""}
           </div>
           <button type="button" class="btn btn-danger" style="padding:3px 9px; font-size:0.72rem;" onclick="deletePersonalEvent('${escapeAttr(pe.id)}')">削除</button>
         </div>
+        ${peDateText ? `<div class="hint" style="margin-top:4px;">${escapeHTML(peDateText)}</div>` : ""}
+        ${pe.hashtag ? `<div class="hint" style="margin-top:4px;">指定タグ：${escapeHTML(pe.hashtag)}</div>` : ""}
         ${imgHtml}
         <div class="scene-text" style="margin-top:8px;">${escapeHTML(formatText(pe.content))}</div>
       </div>
@@ -8472,7 +8799,18 @@ function focusAndScrollToScene(globalIdx) {
     collapsedSceneGroups.delete(gKey);
   }
   focusedEditorSceneIdx = globalIdx;
+  // シーンを選んで編集へ移る操作では、そのシーンを自動展開する
+  collapsedSceneIds.delete(String(sc.id));
   renderEditorScenes();
+}
+
+function toggleSceneCollapse(sceneId) {
+  const key = String(sceneId || "");
+  if (!key) return;
+  if (collapsedSceneIds.has(key)) collapsedSceneIds.delete(key);
+  else collapsedSceneIds.add(key);
+  renderEditorScenes();
+  scheduleEditorDraftSave();
 }
 
 function toggleGroupCollapse(groupKey) {
@@ -8697,8 +9035,9 @@ function renderSceneHierarchyTree(chapterScenes) {
             `<span class="route-badge ${escapeAttr(b.cls)}">${escapeHTML(b.text)}</span>`
           ).join("");
 
+          const isSceneCollapsed = collapsedSceneIds.has(String(sc.id));
           return `
-            <div class="tree-scene-node ${isFocused ? "is-focused-node" : ""}" style="--group-color:${bucket.style.color};">
+            <div class="tree-scene-node ${isFocused ? "is-focused-node" : ""} ${isSceneCollapsed ? "is-scene-collapsed" : ""}" style="--group-color:${bucket.style.color};">
               <div class="tree-node-main" onclick="focusAndScrollToScene(${globalIdx})">
                 <input type="checkbox" style="width:auto; margin:0; cursor:pointer;" ${isChecked ? "checked" : ""} onclick="event.stopPropagation();" onchange="toggleSceneSelection(${globalIdx}, this.checked)">
                 <span class="tree-node-connector">├─</span>
@@ -8707,11 +9046,12 @@ function renderSceneHierarchyTree(chapterScenes) {
                 <div class="tree-route-badges">${badgesHtml}</div>
               </div>
               <div class="tree-node-actions">
-                <button type="button" class="tree-act-btn" ${posInChap === 0 ? "disabled" : ""} onclick="moveSceneInChapter(${globalIdx}, -1)" title="上へ移動">↑</button>
+                <button type="button" class="tree-act-btn" onclick="toggleSceneCollapse('${escapeAttr(sc.id)}')" title="シーン情報を折りたたむ／展開">${isSceneCollapsed ? "展開" : "折畳"}</button>
+                ${!isSceneCollapsed ? `<button type="button" class="tree-act-btn" ${posInChap === 0 ? "disabled" : ""} onclick="moveSceneInChapter(${globalIdx}, -1)" title="上へ移動">↑</button>
                 <button type="button" class="tree-act-btn" ${posInChap === chapterScenes.length - 1 ? "disabled" : ""} onclick="moveSceneInChapter(${globalIdx}, 1)" title="下へ移動">↓</button>
                 <button type="button" class="tree-act-btn add" onclick="insertSceneAfter(${globalIdx})" title="直後にシーン追加">＋</button>
                 <button type="button" class="tree-act-btn dup" onclick="duplicateSceneAt(${globalIdx})" title="シーン複製">複製</button>
-                <button type="button" class="tree-act-btn" onclick="focusAndScrollToScene(${globalIdx})">編集</button>
+                <button type="button" class="tree-act-btn" onclick="focusAndScrollToScene(${globalIdx})">編集</button>` : ""}
               </div>
             </div>
           `;
@@ -8870,10 +9210,6 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
               <label style="margin-top:0;">話すNPC</label>
               <select onchange="updateLineField(${globalIdx}, ${lIdx}, 'npcId', this.value)">${npcOpts}</select>
             </div>
-            <div class="col">
-              <label style="margin-top:0;">表情</label>
-              <select onchange="updateLineField(${globalIdx}, ${lIdx}, 'exprKey', this.value)">${exprOpts}</select>
-            </div>
           ` : ""}
         </div>
         <label>テキスト</label>
@@ -9000,6 +9336,62 @@ function selectEditorVisualLine(lineIdx) {
   renderEditorScenes();
 }
 
+function moveEditorVisualCursor(delta) {
+  const scene = currentScenario.scenes[focusedEditorSceneIdx];
+  const lines = scene && Array.isArray(scene.lines) ? scene.lines : [];
+  const next = focusedEditorLineIdx + Number(delta || 0);
+  if (next < 0 || next >= lines.length) return;
+  focusedEditorLineIdx = next;
+  renderEditorScenes();
+}
+
+function resetNPCVisualPosition(sceneIdx, lineIdx) {
+  const scene = currentScenario.scenes[sceneIdx];
+  const line = scene && scene.lines && scene.lines[lineIdx];
+  const npc = line && getNPCById(line.npcId);
+  if (!line || !npc) return;
+  if (line.visualOverride) {
+    line.visualPosX = 0; line.visualPosY = 0; line.visualScale = 100;
+  } else {
+    npc.visualPosX = 0; npc.visualPosY = 0; npc.visualScale = 100;
+  }
+  renderEditorScenes();
+  if (scene.id === currentSceneId) renderScene();
+  scheduleEditorDraftSave();
+}
+
+function toggleNPCLineVisualOverride(sceneIdx, lineIdx, enabled) {
+  const scene = currentScenario.scenes[sceneIdx];
+  const line = scene && scene.lines && scene.lines[lineIdx];
+  const npc = line && getNPCById(line.npcId);
+  if (!line || !npc) return;
+  if (enabled && !line.visualOverride) {
+    line.visualPosX = Number(npc.visualPosX) || 0;
+    line.visualPosY = Number(npc.visualPosY) || 0;
+    line.visualScale = Number(npc.visualScale) || 100;
+  }
+  line.visualOverride = !!enabled;
+  renderEditorScenes();
+  scheduleEditorDraftSave();
+}
+
+function updateVisualLineSetting(sceneIdx, lineIdx, prop, value, rerender = true) {
+  const scene = currentScenario.scenes[sceneIdx];
+  const line = scene && Array.isArray(scene.lines) ? scene.lines[lineIdx] : null;
+  const npc = line && getNPCById(line.npcId);
+  if (!line || line.type !== "npc" || !npc) return;
+  const target = line.visualOverride ? line : npc;
+  const limits = { visualX: [-45, 45], visualY: [-25, 35], visualScale: [50, 160] };
+  if (!limits[prop]) return;
+  const n = Math.max(limits[prop][0], Math.min(limits[prop][1], Number(value) || 0));
+  if (prop === "visualX") { target.visualX = n; target.visualPosX = n; }
+  if (prop === "visualY") { target.visualY = n; target.visualPosY = n; }
+  if (prop === "visualScale") target.visualScale = n;
+  if (rerender) renderEditorScenes();
+  if (scene.id === currentSceneId) renderScene();
+  scheduleEditorDraftSave();
+}
+
 function renderSceneEditModeToolbar() {
   return `
     <div class="scene-edit-mode-bar">
@@ -9008,6 +9400,8 @@ function renderSceneEditModeToolbar() {
         <div class="hint">作業内容に合わせて表示を切り替えられます。切り替えてもシナリオデータは変わりません。</div>
       </div>
       <div class="scene-edit-mode-switch">
+        <button type="button" id="editor-undo-btn" class="btn btn-sub" onclick="undoEditorChange()" disabled title="直前の編集を元に戻す">↶ Undo</button>
+        <button type="button" id="editor-redo-btn" class="btn btn-sub" onclick="redoEditorChange()" disabled title="Undoした編集をやり直す">↷ Redo</button>
         <button type="button" class="btn btn-sub ${editorSceneEditMode === "list" ? "active" : ""}" onclick="setEditorSceneEditMode('list')">☷ リスト編集</button>
         <button type="button" class="btn btn-sub ${editorSceneEditMode === "visual" ? "active" : ""}" onclick="setEditorSceneEditMode('visual')">▣ ビジュアル編集</button>
       </div>
@@ -9026,7 +9420,7 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
   const characterImage = (expr && expr.img) || (npc && npc.fullbodyImage) || "";
   const sceneImage = String(sc.image || "").trim();
   const lineImage = ln ? getLineImageSrc(ln) : "";
-  const stageImage = lineImage || sceneImage;
+  const stageImage = sceneImage;
   const dialogueText = !ln ? "（このシーンにはまだ行がありません）" :
     isChoice ? (ln.prompt || ln.text || "選択肢") : (ln.text || "（テキスト未入力）");
   const choiceItems = isChoice && Array.isArray(ln.choices) ? ln.choices : [];
@@ -9039,6 +9433,27 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
   const npcOptions = (currentScenario.npcs || []).map(n => `<option value="${escapeAttr(n.id)}" ${ln && ln.npcId === n.id ? "selected" : ""}>${escapeHTML(n.name)}</option>`).join("");
   const exprOptions = npc ? (npc.expressions || []).map(e => `<option value="${escapeAttr(e.key)}" ${ln && ln.exprKey === e.key ? "selected" : ""}>${escapeHTML(e.label)}</option>`).join("") : "";
   const choicesPreview = choiceItems.map(ch => `<div class="scene-visual-choice">${escapeHTML(ch.label || ch.text || "選択肢")}</div>`).join("");
+  const visualSource = ln && ln.visualOverride ? ln : npc;
+  const visualX = visualSource ? Math.max(-45, Math.min(45, Number(visualSource.visualPosX ?? visualSource.visualX) || 0)) : 0;
+  const visualY = visualSource ? Math.max(-25, Math.min(35, Number(visualSource.visualPosY ?? visualSource.visualY) || 0)) : 0;
+  const visualScale = visualSource ? Math.max(50, Math.min(160, Number(visualSource.visualScale) || 100)) : 100;
+  const visualNpcSettings = npc ? `
+    <label>NPC</label>
+    <select onchange="updateLineField(${globalIdx}, ${lineIdx}, 'npcId', this.value)">${npcOptions}</select>
+    <label>表情</label>
+    <select onchange="updateLineField(${globalIdx}, ${lineIdx}, 'exprKey', this.value)">${exprOptions}</select>
+    <div class="divider"></div>
+    <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" ${ln && ln.visualOverride ? "checked" : ""} onchange="toggleNPCLineVisualOverride(${globalIdx}, ${lineIdx}, this.checked)">このセリフだけ個別設定する</label>
+    <strong>立ち絵の位置・サイズ</strong>
+    <label>左右位置：${visualX}%</label>
+    <input type="range" min="-40" max="40" value="${visualX}" oninput="updateVisualLineSetting(${globalIdx}, ${lineIdx}, 'visualX', this.value, false)" onchange="renderEditorScenes()">
+    <label>上下位置：${visualY}%</label>
+    <input type="range" min="-40" max="40" value="${visualY}" oninput="updateVisualLineSetting(${globalIdx}, ${lineIdx}, 'visualY', this.value, false)" onchange="renderEditorScenes()">
+    <label>表示サイズ：${visualScale}%</label>
+    <input type="range" min="50" max="160" step="5" value="${visualScale}" oninput="updateVisualLineSetting(${globalIdx}, ${lineIdx}, 'visualScale', this.value, false)" onchange="renderEditorScenes()">
+    <button type="button" class="btn btn-sub" onclick="resetNPCVisualPosition(${globalIdx}, ${lineIdx})">立ち絵の位置・サイズをリセット</button>
+    <div class="hint">通常はNPC共通の位置・サイズが全セリフ・全表情に反映されます。個別設定をオンにした場合だけ、このセリフ専用の設定になります。</div>
+  ` : "";
   const lineImageEditor = ln ? `
     <label>選択中の行に表示する画像</label>
     <div class="row" style="align-items:center;gap:6px;flex-wrap:wrap;">
@@ -9055,14 +9470,16 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
       </div>
       <div class="scene-visual-editor">
         <section>
-          <div class="scene-visual-stage" style="${stageImage ? `background-image:url('${escapeAttr(stageImage)}');` : ""}">
-            <div class="scene-visual-stage-inner">
-              ${characterImage && !isChoice ? `<img class="scene-visual-character" src="${escapeAttr(characterImage)}" alt="${escapeAttr(npc ? npc.name : "キャラクター")}">` : ""}
-              <div class="scene-visual-dialogue">
-                ${npc && !isChoice ? `<div class="scene-visual-speaker">${escapeHTML(npc.name)}</div>` : ""}
-                <div id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</div>
-                ${isChoice && choicesPreview ? `<div class="scene-visual-choice-list">${choicesPreview}</div>` : ""}
-              </div>
+          <div class="novel-stage scene-visual-stage" style="${stageImage ? `background-image:url('${escapeAttr(stageImage)}');` : ""}">
+            <div class="novel-stage-shade"></div>
+            <div class="novel-stage-content scene-visual-stage-inner">
+              ${npc && !isChoice ? buildNPCDialogueHTML(Object.assign({}, ln, { __sceneIdx: globalIdx, __lineIdx: lineIdx }), npc, expr) : `
+                <div class="narration-box">
+                  <div id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</div>
+                  ${isChoice && choicesPreview ? `<div class="scene-visual-choice-list">${choicesPreview}</div>` : ""}
+                  ${buildLineImageHTML(ln, `${formatText(sc.location)}（${lineIdx + 1}行目）`)}
+                </div>
+              `}
             </div>
           </div>
           <div class="hint" style="margin-top:6px;">行画像があれば行画像を優先し、なければシーン背景を使用します。</div>
@@ -9082,8 +9499,13 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
           ${ln ? `
             <strong>表示画像・立ち絵</strong>
             <div class="hint" style="margin:4px 0 8px;">${lineIdx + 1}行目 / ${lines.length}行</div>
+            <div class="row" style="gap:6px;align-items:center;">
+              <button type="button" class="btn btn-sub" onclick="moveEditorVisualCursor(-1)" ${lineIdx <= 0 ? "disabled" : ""}>↑ 前の行</button>
+              <button type="button" class="btn btn-sub" onclick="moveEditorVisualCursor(1)" ${lineIdx >= lines.length - 1 ? "disabled" : ""}>↓ 次の行</button>
+              <span class="hint">行順は変更されません</span>
+            </div>
             ${lineImageEditor}
-            ${npc ? `<div class="hint" style="margin-top:10px;">立ち絵：${escapeHTML(npc.name)}（${escapeHTML(expr ? expr.label : "表情未設定")}）</div>${characterImage ? `<img class="editor-scene-thumb" src="${escapeAttr(characterImage)}" alt="NPC立ち絵プレビュー">` : `<div class="hint">立ち絵・表情画像はキャラクター設定で登録してください。</div>`}` : ""}
+            ${visualNpcSettings}
           ` : ""}
           <div class="row" style="margin-top:10px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sub" onclick="setEditorSceneEditMode('list')">テキスト・分岐編集に戻る</button>
@@ -9092,6 +9514,238 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
       </div>
     </div>
   `;
+}
+
+// ==================== 分岐マップ（既存の分岐設定から自動生成） ====================
+function collectBranchMapEdges(scenes) {
+  const edges = [];
+  const seen = new Set();
+  const add = (fromScene, rawTarget, label, kind = "normal", allowNextLine = false) => {
+    const raw = String(rawTarget || "").trim();
+    if (!raw || (allowNextLine && raw === NEXT_LINE_TARGET_TOKEN)) return;
+    const resolved = resolveTargetSceneId(raw);
+    if (!resolved || resolved === NEXT_LINE_TARGET_TOKEN) return;
+    const target = scenes.find(x => String(x.id) === String(resolved));
+    if (!target) return;
+    const text = String(label || "遷移").trim();
+    const key = `${fromScene.id}::${target.id}::${text}::${kind}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    edges.push({ from: String(fromScene.id), to: String(target.id), label: text, kind });
+  };
+
+  scenes.forEach(scene => {
+    (Array.isArray(scene.roleRoutes) ? scene.roleRoutes : []).forEach(rawRule => {
+      const rule = normalizeRoleRouteRule(rawRule);
+      if (rule.expected && rule.target) {
+        add(scene, rule.target, `自動：${rule.fieldLabel}=${rule.expected}`, "role", true);
+      }
+    });
+
+    const collectChoices = (list) => (Array.isArray(list) ? list : []).forEach(rawChoice => {
+      const choice = normalizeChoiceItem(rawChoice);
+      const choiceLabel = String(choice.label || "選択肢").trim();
+      if (choice.useCustomCheck && choice.customExpected && choice.customFailScene) {
+        add(scene, choice.customFailScene, `${choiceLabel}／条件不一致`, "fail", false);
+      }
+      if (choice.nextScene) {
+        add(scene, choice.nextScene, choice.useCustomCheck && choice.customExpected
+          ? `${choiceLabel}／条件一致` : choiceLabel, "normal", true);
+      }
+      if (choice.useStatCheck && choice.failScene) {
+        add(scene, choice.failScene, `${choiceLabel}／判定失敗`, "fail", false);
+      }
+    });
+
+    const choiceLines = (Array.isArray(scene.lines) ? scene.lines : []).filter(line => line && line.type === "choice");
+    if (choiceLines.length) choiceLines.forEach(line => collectChoices(line.choices));
+    else if (!scene.isEnding && scene.hasChoices && Array.isArray(scene.choices)) collectChoices(scene.choices);
+  });
+
+  // 明示的な選択肢がないシーンは、同じ章の次のシーンへ順次進行する。
+  scenes.forEach(scene => {
+    const hasChoiceLine = (Array.isArray(scene.lines) ? scene.lines : []).some(line => line && line.type === "choice");
+    const hasLegacyChoices = !!(scene.hasChoices && Array.isArray(scene.choices) && scene.choices.length);
+    if (scene.isEnding || hasChoiceLine || hasLegacyChoices) return;
+    const sameChapter = scenes.filter(item => item.chapterId === scene.chapterId);
+    const at = sameChapter.findIndex(item => item.id === scene.id);
+    if (at >= 0 && at + 1 < sameChapter.length) {
+      add(scene, sameChapter[at + 1].id, "次のシーン", "normal", false);
+    }
+  });
+  return edges;
+}
+
+function openBranchMap() {
+  if (!currentScenario || !Array.isArray(currentScenario.scenes)) return;
+  closeBranchMap();
+  branchMapZoom = 1;
+  const overlay = document.createElement("div");
+  overlay.id = "branch-map-overlay";
+  overlay.className = "branch-map-overlay";
+  overlay.innerHTML = `
+    <div class="branch-map-header">
+      <div class="branch-map-header-title"><strong>◇ ストーリー分岐マップ</strong><div class="hint">シーンを選ぶと編集画面へ移動します</div></div>
+      <div class="branch-map-controls">
+        <button type="button" class="btn btn-sub" onclick="changeBranchMapZoom(-0.15)">－</button>
+        <span id="branch-map-zoom-label" class="hint" style="min-width:46px;text-align:center;">100%</span>
+        <button type="button" class="btn btn-sub" onclick="changeBranchMapZoom(0.15)">＋</button>
+        <button type="button" class="btn btn-sub" onclick="fitBranchMap()">全体表示</button>
+        <button type="button" class="btn btn-danger" onclick="closeBranchMap()">閉じる ✕</button>
+      </div>
+    </div>
+    <div id="branch-map-viewport" class="branch-map-viewport">
+      <div id="branch-map-scaled" class="branch-map-scaled"><div id="branch-map-world" class="branch-map-world"></div></div>
+    </div>
+    <div class="branch-map-legend"><span><i></i>通常の進行・選択肢</span><span><i class="role"></i>役職・自動分岐</span><span><i class="fail"></i>条件不一致・判定失敗</span><span>※既存の分岐設定を表示しています。ここでは線を編集できません。</span></div>
+  `;
+  overlay.addEventListener("click", event => { if (event.target === overlay) closeBranchMap(); });
+  document.body.appendChild(overlay);
+  renderBranchMap();
+  fitBranchMap();
+}
+
+function closeBranchMap() {
+  const overlay = document.getElementById("branch-map-overlay");
+  if (overlay) overlay.remove();
+}
+
+function changeBranchMapZoom(delta) {
+  branchMapZoom = Math.max(0.35, Math.min(2.2, branchMapZoom + Number(delta || 0)));
+  updateBranchMapScale();
+}
+
+function updateBranchMapScale() {
+  const scaled = document.getElementById("branch-map-scaled");
+  const world = document.getElementById("branch-map-world");
+  const label = document.getElementById("branch-map-zoom-label");
+  if (!scaled || !world) return;
+  scaled.style.width = `${branchMapWorldSize.width * branchMapZoom}px`;
+  scaled.style.height = `${branchMapWorldSize.height * branchMapZoom}px`;
+  world.style.transform = `scale(${branchMapZoom})`;
+  if (label) label.textContent = `${Math.round(branchMapZoom * 100)}%`;
+}
+
+function fitBranchMap() {
+  const viewport = document.getElementById("branch-map-viewport");
+  if (!viewport) return;
+  const usableW = Math.max(260, viewport.clientWidth - 40);
+  const usableH = Math.max(220, viewport.clientHeight - 40);
+  branchMapZoom = Math.max(0.35, Math.min(1.15, usableW / branchMapWorldSize.width, usableH / branchMapWorldSize.height));
+  updateBranchMapScale();
+  viewport.scrollLeft = 0;
+  viewport.scrollTop = 0;
+}
+
+function focusBranchMapScene(sceneId) {
+  const index = currentScenario.scenes.findIndex(scene => String(scene.id) === String(sceneId));
+  if (index < 0) return;
+  closeBranchMap();
+  focusAndScrollToScene(index);
+  const editor = document.getElementById("editor-scenes-container");
+  if (editor) editor.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderBranchMap() {
+  const world = document.getElementById("branch-map-world");
+  if (!world) return;
+  const scenes = Array.isArray(currentScenario.scenes) ? currentScenario.scenes : [];
+  if (!scenes.length) {
+    branchMapWorldSize = { width: 600, height: 360 };
+    world.innerHTML = `<div class="branch-map-empty">シーンがまだありません。シーンを追加すると、ここに分岐マップが表示されます。</div>`;
+    updateBranchMapScale();
+    return;
+  }
+
+  const edges = collectBranchMapEdges(scenes);
+  const sceneById = new Map(scenes.map(scene => [String(scene.id), scene]));
+  const outgoing = new Map();
+  edges.forEach(edge => {
+    if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+    outgoing.get(edge.from).push(edge.to);
+  });
+
+  const startId = sceneById.has(String(currentScenario.startScene)) ? String(currentScenario.startScene) : String(scenes[0].id);
+  const depth = new Map([[startId, 0]]);
+  const queue = [startId];
+  while (queue.length) {
+    const id = queue.shift();
+    const nextDepth = depth.get(id) + 1;
+    (outgoing.get(id) || []).forEach(targetId => {
+      if (!depth.has(targetId)) { depth.set(targetId, nextDepth); queue.push(targetId); }
+    });
+  }
+  const maxDepth = Math.max(0, ...Array.from(depth.values()));
+  const chapterOrder = new Map((currentScenario.chapters || []).map((chapter, index) => [String(chapter.id), index]));
+  scenes.forEach((scene, index) => {
+    if (!depth.has(String(scene.id))) {
+      const chOrder = chapterOrder.has(String(scene.chapterId)) ? chapterOrder.get(String(scene.chapterId)) : 0;
+      depth.set(String(scene.id), maxDepth + 1 + chOrder);
+    }
+  });
+
+  const layers = new Map();
+  scenes.forEach((scene, originalIndex) => {
+    const rank = depth.get(String(scene.id)) || 0;
+    if (!layers.has(rank)) layers.set(rank, []);
+    layers.get(rank).push({ scene, originalIndex });
+  });
+  const ranks = Array.from(layers.keys()).sort((a, b) => a - b);
+  ranks.forEach(rank => layers.get(rank).sort((a, b) => a.originalIndex - b.originalIndex));
+
+  const nodeW = 210, nodeH = 88, gapX = 105, gapY = 42, marginX = 45, marginY = 45;
+  const positions = new Map();
+  let maxLayerCount = 1;
+  ranks.forEach(rank => {
+    const layer = layers.get(rank);
+    maxLayerCount = Math.max(maxLayerCount, layer.length);
+    layer.forEach((entry, index) => positions.set(String(entry.scene.id), {
+      x: marginX + rank * (nodeW + gapX), y: marginY + index * (nodeH + gapY)
+    }));
+  });
+  const maxRank = Math.max(...ranks);
+  const worldW = marginX * 2 + (maxRank + 1) * nodeW + maxRank * gapX;
+  const worldH = marginY * 2 + maxLayerCount * nodeH + Math.max(0, maxLayerCount - 1) * gapY;
+  branchMapWorldSize = { width: Math.max(600, worldW), height: Math.max(360, worldH) };
+
+  const svgEdges = edges.map(edge => {
+    const from = positions.get(edge.from), to = positions.get(edge.to);
+    if (!from || !to) return "";
+    const forward = to.x >= from.x;
+    const sx = forward ? from.x + nodeW : from.x;
+    const tx = forward ? to.x : to.x + nodeW;
+    const sy = from.y + nodeH / 2, ty = to.y + nodeH / 2;
+    const curve = Math.max(42, Math.abs(tx - sx) * 0.42);
+    const c1 = sx + (forward ? curve : -curve), c2 = tx - (forward ? curve : -curve);
+    const path = `M ${sx} ${sy} C ${c1} ${sy}, ${c2} ${ty}, ${tx} ${ty}`;
+    const midX = (sx + tx) / 2, midY = (sy + ty) / 2 - 8;
+    const label = edge.label.length > 24 ? edge.label.slice(0, 23) + "…" : edge.label;
+    const cls = edge.kind === "role" ? "role" : edge.kind === "fail" ? "fail" : "";
+    const marker = edge.kind === "role" ? "url(#branch-arrow-role)" : edge.kind === "fail" ? "url(#branch-arrow-fail)" : "url(#branch-arrow)";
+    return `<path class="branch-map-edge ${cls}" d="${path}" marker-end="${marker}"/><text class="branch-map-edge-label" x="${midX}" y="${midY}">${escapeHTML(label)}</text>`;
+  }).join("");
+
+  const nodes = scenes.map(scene => {
+    const pos = positions.get(String(scene.id));
+    const chapter = (currentScenario.chapters || []).find(ch => ch.id === scene.chapterId);
+    const isStart = String(scene.id) === startId;
+    const isEnding = !!scene.isEnding;
+    const badges = `${isStart ? `<span class="branch-map-pill">開始地点</span>` : ""}${isEnding ? `<span class="branch-map-pill" style="background:rgba(226,185,94,.18);color:#f0d58c;">結末</span>` : ""}`;
+    return `<button type="button" class="branch-map-node ${isStart ? "is-start" : ""} ${isEnding ? "is-ending" : ""}" style="left:${pos.x}px;top:${pos.y}px;" onclick="focusBranchMapScene('${escapeAttr(scene.id)}')"><span class="branch-map-node-id"><span>${escapeHTML(scene.id)}</span>${badges}</span><span class="branch-map-node-title">${escapeHTML(scene.location || "名称未設定")}</span><span class="branch-map-node-chapter">${escapeHTML(chapter ? chapter.title : "章未設定")}</span></button>`;
+  }).join("");
+
+  world.style.width = `${branchMapWorldSize.width}px`;
+  world.style.height = `${branchMapWorldSize.height}px`;
+  world.innerHTML = `
+    <svg class="branch-map-edges" width="${branchMapWorldSize.width}" height="${branchMapWorldSize.height}" viewBox="0 0 ${branchMapWorldSize.width} ${branchMapWorldSize.height}" aria-hidden="true">
+      <defs>
+        <marker id="branch-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8497c7"/></marker>
+        <marker id="branch-arrow-role" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#52c5a5"/></marker>
+        <marker id="branch-arrow-fail" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#e47b8b"/></marker>
+      </defs>${svgEdges}
+    </svg>${nodes}
+  `;
+  updateBranchMapScale();
 }
 
 function renderEditorScenes() {
@@ -9123,16 +9777,21 @@ function renderEditorScenes() {
   const globalIdx = currentScenario.scenes.indexOf(targetScene);
   const posInChap = chapterScenes.indexOf(targetScene);
   const modeToolbar = renderSceneEditModeToolbar();
-  const sceneEditorHtml = editorSceneEditMode === "visual"
-    ? renderSingleSceneVisualBlockHTML(targetScene, globalIdx)
-    : renderSingleSceneEditorBlockHTML(
-        targetScene,
-        globalIdx,
-        currentScenario.scenes.length,
-        chapterScenes.length,
-        posInChap
-      );
-  container.innerHTML = modeToolbar + sceneEditorHtml;
+  const currentSceneStatus = `<div class="editor-current-scene-status" style="position:sticky;top:0;z-index:5;padding:8px 12px;margin:0 0 8px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.12);"><strong>編集中：</strong>${escapeHTML(targetScene.location || "名称未設定")} <span class="hint">（${escapeHTML(targetScene.id)}）</span></div>`;
+  const isTargetSceneCollapsed = collapsedSceneIds.has(String(targetScene.id));
+  const sceneEditorHtml = isTargetSceneCollapsed
+    ? `<div class="collapsed-scene-editor-notice"><strong>このシーンは折りたたまれています。</strong><span>シーン一覧の「展開」を押すと編集内容を表示します。</span><button type="button" class="btn btn-sub" onclick="toggleSceneCollapse('${escapeAttr(targetScene.id)}')">シーンを展開</button></div>`
+    : (editorSceneEditMode === "visual"
+      ? renderSingleSceneVisualBlockHTML(targetScene, globalIdx)
+      : renderSingleSceneEditorBlockHTML(
+          targetScene,
+          globalIdx,
+          currentScenario.scenes.length,
+          chapterScenes.length,
+          posInChap
+        ));
+  container.innerHTML = currentSceneStatus + modeToolbar + sceneEditorHtml;
+  updateEditorHistoryButtons();
 }
 
 // ==================== シーン突入時の役職自動ルート分岐 操作 ====================
@@ -9355,14 +10014,38 @@ function addEditorScene() {
 }
 
 function removeEditorScene(idx) {
-  if (currentScenario.scenes.length <= 1) return;
-  currentScenario.scenes.splice(idx, 1);
-  if (focusedEditorSceneIdx === idx) {
-    focusedEditorSceneIdx = null;
-  } else if (typeof focusedEditorSceneIdx === "number" && focusedEditorSceneIdx > idx) {
-    focusedEditorSceneIdx -= 1;
+  const historyBefore = getEditorHistorySnapshot();
+  const sceneIndex = Number(idx);
+  if (!Number.isInteger(sceneIndex) || !Array.isArray(currentScenario.scenes)) return;
+  if (currentScenario.scenes.length <= 1) {
+    alert("最後の1シーンは削除できません。");
+    return;
+  }
+  const target = currentScenario.scenes[sceneIndex];
+  if (!target) return;
+  const removedId = String(target.id || "");
+  currentScenario.scenes.splice(sceneIndex, 1);
+  // 削除したシーンを参照する分岐・開始地点を安全に整理
+  for (const sc of currentScenario.scenes) {
+    for (const ln of (sc.lines || [])) {
+      for (const ch of (ln.choices || [])) {
+        if (String(ch.nextScene || "") === removedId) ch.nextScene = "";
+        if (String(ch.failScene || "") === removedId) ch.failScene = "";
+        if (String(ch.customFailScene || "") === removedId) ch.customFailScene = "";
+      }
+    }
+  }
+  if (String(currentScenario.startScene || "") === removedId) currentScenario.startScene = currentScenario.scenes[0].id;
+  if (focusedEditorSceneIdx === sceneIndex) focusedEditorSceneIdx = null;
+  else if (typeof focusedEditorSceneIdx === "number" && focusedEditorSceneIdx > sceneIndex) focusedEditorSceneIdx -= 1;
+  if (selectedSceneIndices && typeof selectedSceneIndices.delete === "function") {
+    const shifted = Array.from(selectedSceneIndices).filter(i => i !== sceneIndex).map(i => i > sceneIndex ? i - 1 : i);
+    selectedSceneIndices.clear();
+    shifted.forEach(i => selectedSceneIndices.add(i));
   }
   renderEditorScenes();
+  // 削除は直前の文字入力などとまとめず、必ず独立したUndo単位にする。
+  commitEditorHistoryCheckpoint(historyBefore);
   scheduleEditorDraftSave();
 }
 
@@ -9608,6 +10291,10 @@ function updateLineField(sceneIdx, lineIdx, prop, val) {
     }
     renderEditorScenes();
   }
+  if (prop === "npcId" || prop === "exprKey") {
+    if (currentScenario.scenes[sceneIdx] && currentScenario.scenes[sceneIdx].id === currentSceneId && storyLineState.lineIndex === lineIdx) renderScene();
+    if (editorSceneEditMode === "visual") renderEditorScenes();
+  }
   scheduleEditorDraftSave();
 }
 
@@ -9747,6 +10434,8 @@ function renderEditorEvents() {
       ${ev.image ? `<img class="editor-scene-thumb" src="${escapeAttr(ev.image)}" alt="イベント画像">` : ""}
       <label>イベント内容</label>
       <textarea style="min-height:58px;" oninput="currentScenario.events[${idx}].content = this.value; renderEventTab(); scheduleEditorDraftSave();">${escapeHTML(ev.content || "")}</textarea>
+      <label>指定ハッシュタグ（任意）</label>
+      <input type="text" value="${escapeAttr(ev.hashtag || "")}" placeholder="#イベントタグ" oninput="currentScenario.events[${idx}].hashtag = this.value; scheduleEditorDraftSave();">
       <div class="row" style="margin-top:6px;">
         <div class="col">
           <label style="margin-top:0;">発生条件（進行度）</label>
@@ -9792,7 +10481,8 @@ function addEditorEvent() {
     endAfterSceneId: "",
     isLimited: false,
     startAt: "",
-    endAt: ""
+    endAt: "",
+    hashtag: ""
   });
   renderEditorEvents();
   renderEventTab();
@@ -9876,7 +10566,8 @@ function importEventsJSON(event) {
         endAfterSceneId: String(ev.endAfterSceneId || ""),
         isLimited: !!ev.isLimited,
         startAt: String(ev.startAt || ""),
-        endAt: String(ev.endAt || "")
+        endAt: String(ev.endAt || ""),
+        hashtag: String(ev.hashtag || "")
       }));
       renderEventTab();
       renderEditorEvents();
@@ -9985,6 +10676,10 @@ function escapeAttr(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
+
+// エディタ起動後にUndo/Redoの初期状態を確立
+document.addEventListener("DOMContentLoaded", () => { initEditorHistory(); }, { once: true });
+if (document.readyState !== "loading") { initEditorHistory(); }
 </script>
 </body>
 </html>
