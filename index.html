@@ -8329,6 +8329,7 @@ function renderEditorNPCs() {
         <div><strong>${escapeHTML(ex.label)}</strong> <span class="hint">(${escapeHTML(ex.key)})</span></div>
         <img src="${escapeAttr(ex.img || DEFAULT_IMAGES.npc)}" alt="${escapeAttr(ex.label)}">
         <input type="file" accept="image/*" onchange="uploadEditorNPCExprImage(event, ${idx}, ${eIdx})">
+        ${ex.key !== "normal" && exprs.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem; margin-top:6px;" onclick="removeEditorNPCExpression(${idx}, ${eIdx})">削除</button>` : ""}
       </div>
     `).join("");
 
@@ -8358,6 +8359,11 @@ function renderEditorNPCs() {
       </div>
       <label style="margin-top:8px;">NPC表情アイコン</label>
       <div class="expr-grid">${exprHtml}</div>
+      <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input type="text" id="editor-npc-expr-label-${idx}" placeholder="新しい表情名（例：驚き）" style="width:auto; min-width:160px; padding:7px 10px; font-size:0.85rem;">
+        <input type="text" id="editor-npc-expr-key-${idx}" placeholder="キー名（半角英数・任意）" style="width:auto; min-width:190px; padding:7px 10px; font-size:0.85rem;">
+        <button type="button" class="btn btn-sub" style="padding:7px 12px; font-size:0.82rem;" onclick="addEditorNPCExpression(${idx})">＋ 表情を追加</button>
+      </div>
     `;
     container.appendChild(block);
   });
@@ -8389,6 +8395,49 @@ function updateEditorNPCField(idx, prop, val) {
     renderEditorMapSpots();
     renderEditorScenes();
   }
+  scheduleEditorDraftSave();
+}
+
+function addEditorNPCExpression(npcIdx) {
+  const npc = currentScenario.npcs[npcIdx];
+  if (!npc) return;
+  if (!Array.isArray(npc.expressions)) npc.expressions = normalizeExpressions();
+  const labelInp = document.getElementById(`editor-npc-expr-label-${npcIdx}`);
+  const keyInp = document.getElementById(`editor-npc-expr-key-${npcIdx}`);
+  const label = (labelInp && labelInp.value.trim()) || "";
+  if (!label) {
+    alert("追加する表情名を入力してください。");
+    return;
+  }
+  let rawKey = (keyInp && keyInp.value.trim()) || "";
+  if (!rawKey) rawKey = "expr_" + Date.now().toString(36).slice(-4);
+  else rawKey = rawKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (npc.expressions.some(e => e.key === rawKey)) {
+    rawKey = rawKey + "_" + Math.floor(Math.random() * 90 + 10);
+  }
+  npc.expressions.push({ key: rawKey, label, img: DEFAULT_EXPR_DEFS[0].img });
+  renderEditorNPCs();
+  renderEditorMapSpots();
+  renderEditorScenes();
+  renderScene();
+  renderMapTab();
+  if (labelInp) labelInp.value = "";
+  if (keyInp) keyInp.value = "";
+  scheduleEditorDraftSave();
+}
+
+function removeEditorNPCExpression(npcIdx, exprIdx) {
+  const npc = currentScenario.npcs[npcIdx];
+  if (!npc || !Array.isArray(npc.expressions)) return;
+  const target = npc.expressions[exprIdx];
+  if (!target || target.key === "normal" || npc.expressions.length <= 1) return;
+  if (!confirm(`表情「${target.label}」を削除しますか？`)) return;
+  npc.expressions.splice(exprIdx, 1);
+  renderEditorNPCs();
+  renderEditorMapSpots();
+  renderEditorScenes();
+  renderScene();
+  renderMapTab();
   scheduleEditorDraftSave();
 }
 
