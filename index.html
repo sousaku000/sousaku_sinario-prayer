@@ -3184,7 +3184,14 @@ function normalizeChoiceItem(ch, firstStatKey = "str") {
     useRandomCheck: !!c.useRandomCheck,
     randomSuccessRate: clampNum(c.randomSuccessRate, 0, 100, 50),
     randomFailScene: String(c.randomFailScene || "").trim(),
-    hpChange: clampNum(c.hpChange, -999999, 999999, 0)
+    judgmentMode: ["none", "status", "role", "random"].includes(c.judgmentMode)
+      ? c.judgmentMode
+      : (c.useCustomCheck ? "role" : (c.useStatCheck ? "status" : (c.useRandomCheck ? "random" : "none"))),
+    hpChange: clampNum(c.hpChange, -999999, 999999, 0),
+    hpSuccessChange: clampNum(c.hpSuccessChange, -999999, 999999, 0),
+    hpFailChange: c.hpFailChange !== undefined
+      ? clampNum(c.hpFailChange, -999999, 999999, 0)
+      : ((c.useStatCheck || c.useRandomCheck) ? clampNum(c.hpChange, -999999, 999999, 0) : 0)
   };
 }
 
@@ -6878,18 +6885,16 @@ function getStatLabelByKey(key) {
 
 function buildChoiceConditionSummary(ch) {
   const parts = [];
-  if (ch.useCustomCheck && String(ch.customExpected || "").trim()) {
-    const fLbl = ch.customFieldLabel || "役職";
-    const evalRes = evaluateCustomCondition(fLbl, ch.customMatchMode, ch.customExpected, charaData);
-    parts.push(`${fLbl}：${evalRes.expectedText}（現在：${evalRes.actual || "未設定"}）`);
+  const mode = ch.judgmentMode || (ch.useCustomCheck ? "role" : (ch.useStatCheck ? "status" : (ch.useRandomCheck ? "random" : "none")));
+  if (mode === "role" && String(ch.customExpected || "").trim()) parts.push(`役職：${ch.customExpected}`);
+  if (mode === "status" && isStatsEnabled()) parts.push(`${getStatLabelByKey(ch.statKey)} ${ch.statMin}以上`);
+  if (mode === "random") parts.push(`ランダム判定：成功率${ch.randomSuccessRate}%`);
+  if (isHPEnabled()) {
+    if ((mode === "status" || mode === "random") && (Number(ch.hpSuccessChange) || Number(ch.hpFailChange))) {
+      if (Number(ch.hpSuccessChange)) parts.push(`成功時HP ${Number(ch.hpSuccessChange) > 0 ? "+" : ""}${Number(ch.hpSuccessChange)}`);
+      if (Number(ch.hpFailChange)) parts.push(`失敗時HP ${Number(ch.hpFailChange) > 0 ? "+" : ""}${Number(ch.hpFailChange)}`);
+    } else if ((mode === "none" || mode === "role") && Number(ch.hpChange)) parts.push(`HP ${Number(ch.hpChange) > 0 ? "+" : ""}${Number(ch.hpChange)}`);
   }
-  if (ch.useStatCheck && isStatsEnabled()) {
-    const statLabel = getStatLabelByKey(ch.statKey);
-    const val = getStatValue(charaData.stats, ch.statKey, 5);
-    parts.push(`${statLabel} ${ch.statMin}以上（現在:${val}）`);
-  }
-  if (ch.useRandomCheck) parts.push(`ランダム判定：成功率${ch.randomSuccessRate}%`);
-  if (isHPEnabled() && Number(ch.hpChange)) parts.push(`HP ${Number(ch.hpChange) > 0 ? "+" : ""}${Number(ch.hpChange)}`);
   return parts.join(" ／ ");
 }
 
@@ -6930,46 +6935,39 @@ function selectChoice(choiceIdx, isInline = false) {
 
   let chosenTarget = choice.nextScene;
   let resultNote = "";
+  let judgmentResult = null;
+  const mode = choice.judgmentMode || (choice.useCustomCheck ? "role" : (choice.useStatCheck ? "status" : (choice.useRandomCheck ? "random" : "none")));
 
-  // 1. 先に「役職条件（カスタム項目条件）」を判定
-  if (choice.useCustomCheck && String(choice.customExpected || "").trim()) {
-    const fLbl = choice.customFieldLabel || "役職";
-    const customEval = evaluateCustomCondition(fLbl, choice.customMatchMode, choice.customExpected, charaData);
-    if (!customEval.matched) {
-      resultNote = `[${fLbl}条件不一致：${customEval.expectedText}／現在:${customEval.actual || "未設定"}]`;
-      if (choice.customFailScene && String(choice.customFailScene).trim() !== "") {
-        chosenTarget = choice.customFailScene.trim();
-      }
-    } else {
-      resultNote = `[${fLbl}条件一致：${customEval.actual}]`;
-    }
-  }
-
-  // 2. 続いて「能力判定」を判定
-  if (choice.useStatCheck && isStatsEnabled()) {
+  if (mode === "role" && String(choice.customExpected || "").trim()) {
+    const fLbl = "役職";
+    const customEval = evaluateCustomCondition(fLbl, "exact", choice.customExpected, charaData);
+    judgmentResult = customEval.matched;
+    resultNote = `[役職判定${customEval.matched ? "成功" : "失敗"}：${choice.customExpected}／現在:${customEval.actual || "未設定"}]`;
+    if (!customEval.matched && choice.customFailScene) chosenTarget = choice.customFailScene;
+  } else if (mode === "status" && isStatsEnabled()) {
     const statLabel = getStatLabelByKey(choice.statKey);
     const val = getStatValue(charaData.stats, choice.statKey, 5);
-    if (val >= choice.statMin) {
-      resultNote = resultNote ? `${resultNote} / [${statLabel}判定成功 ${val}>=${choice.statMin}]` : `[${statLabel}判定成功 ${val}>=${choice.statMin}]`;
-    } else {
-      resultNote = resultNote ? `${resultNote} / [${statLabel}判定失敗 ${val}<${choice.statMin}]` : `[${statLabel}判定失敗 ${val}<${choice.statMin}]`;
-      if (choice.failScene) {
-        chosenTarget = choice.failScene;
-      }
-    }
-  }
-
-  // 3. ランダム判定（成功時は通常遷移、失敗時は指定先があればそちらへ）
-  if (choice.useRandomCheck) {
+    judgmentResult = val >= choice.statMin;
+    resultNote = `[${statLabel}判定${judgmentResult ? "成功" : "失敗"} ${val}${judgmentResult ? ">=" : "<"}${choice.statMin}]`;
+    if (!judgmentResult && choice.failScene) chosenTarget = choice.failScene;
+  } else if (mode === "random") {
     const rate = clampNum(choice.randomSuccessRate, 0, 100, 50);
-    const success = Math.random() * 100 < rate;
-    resultNote = resultNote ? `${resultNote} / [ランダム判定${success ? "成功" : "失敗"}：${rate}%]` : `[ランダム判定${success ? "成功" : "失敗"}：${rate}%]`;
-    if (!success && choice.randomFailScene) chosenTarget = choice.randomFailScene;
+    const roll = Math.floor(Math.random() * 100) + 1;
+    judgmentResult = roll <= rate;
+    resultNote = `[1D100：${roll}／成功率${rate}%・${judgmentResult ? "成功" : "失敗"}]`;
+    if (!judgmentResult && choice.randomFailScene) chosenTarget = choice.randomFailScene;
   }
 
-  // 4. 選択肢に設定されたHP増減を適用。HP0時は専用分岐を最優先する。
-  if (isHPEnabled() && Number(choice.hpChange)) {
-    const hpResult = applyHPChange(choice.hpChange, `選択肢「${formatText(choice.label)}」`);
+  // 判定方式がステータス／ランダムの場合は結果に応じたHP変動を適用。
+  // 判定なしの場合は従来どおり選択肢を選んだ時のHP変動を適用。
+  let hpAmount = 0;
+  if (mode === "status" || mode === "random") {
+    hpAmount = judgmentResult === true ? Number(choice.hpSuccessChange) || 0 : (judgmentResult === false ? Number(choice.hpFailChange) || 0 : 0);
+  } else if (mode === "none" || mode === "role") {
+    hpAmount = Number(choice.hpChange) || 0;
+  }
+  if (isHPEnabled() && hpAmount) {
+    const hpResult = applyHPChange(hpAmount, mode === "none" ? `選択肢「${formatText(choice.label)}」` : `選択肢「${formatText(choice.label)}」の判定${judgmentResult ? "成功" : "失敗"}`);
     if (hpResult.reachedZero && scene.hpZeroSceneId) {
       if (goToHPZeroScene(scene)) return;
     }
@@ -10291,171 +10289,47 @@ function buildChoiceEditorRowHTML(sceneIdx, choiceIdx, ch, isInline, lineIdx) {
   const statOpts = statItems.map(it =>
     `<option value="${escapeAttr(it.key)}" ${ch.statKey === it.key ? "selected" : ""}>${escapeHTML(it.label)}</option>`
   ).join("");
-
-  const fieldLabels = getAllCustomFieldLabels();
-  const fieldOpts = fieldLabels.map(lbl =>
-    `<option value="${escapeAttr(lbl)}" ${ch.customFieldLabel === lbl ? "selected" : ""}>${escapeHTML(lbl)}</option>`
-  ).join("");
-
-  const defForField = getCustomFieldDefByLabel(ch.customFieldLabel);
-  const candidates = parseChoiceCandidates((defForField && defForField.options) || []);
-
-  // テキスト入力中は編集画面全体を再描画せず、入力フォーカスを維持する。
-  const updLabel = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'label', this.value, false)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'label', this.value, false)`;
-  const updNext = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'nextScene', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'nextScene', this.value)`;
-  const updUseCustom = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'useCustomCheck', this.checked)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'useCustomCheck', this.checked)`;
-  const updCustomField = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customFieldLabel', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customFieldLabel', this.value)`;
-  const updCustomMode = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customMatchMode', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customMatchMode', this.value)`;
-  const updCustomExpSel = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customExpected', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customExpected', this.value)`;
-  const updCustomExpInp = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customExpected', this.value, false)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customExpected', this.value, false)`;
-  const updCustomFail = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customFailScene', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customFailScene', this.value)`;
-  const updUseStat = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'useStatCheck', this.checked)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'useStatCheck', this.checked)`;
-  const updStatKey = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'statKey', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'statKey', this.value)`;
-  const updStatMin = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'statMin', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'statMin', this.value)`;
-  const updFail = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'failScene', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'failScene', this.value)`;
-  const updUseRandom = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'useRandomCheck', this.checked)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'useRandomCheck', this.checked)`;
-  const updRandomRate = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'randomSuccessRate', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'randomSuccessRate', this.value)`;
-  const updRandomFail = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'randomFailScene', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'randomFailScene', this.value)`;
-  const updHPChange = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'hpChange', this.value, false)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'hpChange', this.value, false)`;
-  const rmChoice = isInline
-    ? `removeLineChoice(${sceneIdx}, ${lineIdx}, ${choiceIdx})`
-    : `removeEditorChoice(${sceneIdx}, ${choiceIdx})`;
-
-  const customExpectedControl = candidates.length > 0
-    ? `<select onchange="${escapeAttr(updCustomExpSel)}">
-         <option value="" ${!ch.customExpected ? "selected" : ""}>-- 役職を選択 --</option>
-         ${candidates.map(cand => `<option value="${escapeAttr(cand)}" ${ch.customExpected === cand ? "selected" : ""}>${escapeHTML(cand)}</option>`).join("")}
-       </select>`
-    : `<input type="text" value="${escapeAttr(ch.customExpected || "")}" oninput="${escapeAttr(updCustomExpInp)}" onchange="${escapeAttr(updCustomExpSel)}" placeholder="例：護衛 または 護衛、案内人">`;
-
-  const statSectionHtml = isStatsEnabled() ? `
-    <div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border);">
-      <label style="margin-top:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
-        <input type="checkbox" ${ch.useStatCheck ? "checked" : ""} onchange="${escapeAttr(updUseStat)}" style="width:auto; margin:0;">
-        <span>能力判定を行う（役職条件の後に判定）</span>
-      </label>
-      ${ch.useStatCheck ? `
-        <div class="row" style="margin-top:4px;">
-          <div class="col">
-            <label style="margin-top:0;">判定ステータス</label>
-            <select onchange="${escapeAttr(updStatKey)}">${statOpts}</select>
-          </div>
-          <div class="col">
-            <label style="margin-top:0;">必要値（以上）</label>
-            <input type="number" value="${ch.statMin}" onchange="${escapeAttr(updStatMin)}">
-          </div>
-          <div class="col">
-            <label style="margin-top:0;">能力判定失敗時の遷移先（任意）</label>
-            <select onchange="${escapeAttr(updFail)}">
-              ${buildTargetSelectOptions(ch.failScene, true, "-- 通常遷移先と同じ --", false)}
-            </select>
-            ${getSceneTargetRefStatusHTML(ch.failScene, false)}
-          </div>
-        </div>
-      ` : ""}
-    </div>
-  ` : "";
-
-  return `
-    <div class="choice-editor-row">
-      <div class="row">
-        <div class="col">
-          <label style="margin-top:0;">選択肢テキスト</label>
-          <input type="text" value="${escapeAttr(ch.label)}" oninput="${escapeAttr(updLabel)}">
-        </div>
-        <div class="col">
-          <label style="margin-top:0;">遷移先（通常／条件一致時）</label>
-          <select onchange="${escapeAttr(updNext)}">
-            ${buildTargetSelectOptions(ch.nextScene, true, "-- 遷移先を選択 --", isInline)}
-          </select>
-          ${getSceneTargetRefStatusHTML(ch.nextScene, isInline)}
-        </div>
-        <button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem; align-self:flex-end;" onclick="${escapeAttr(rmChoice)}">削除</button>
-      </div>
-
-      <div class="cond-sub-box">
-        <label style="margin-top:0; display:inline-flex; align-items:center; gap:6px; color:#7ee0c3; cursor:pointer;">
-          <input type="checkbox" ${ch.useCustomCheck ? "checked" : ""} onchange="${escapeAttr(updUseCustom)}" style="width:auto; margin:0;">
-          <span>役職・カスタム項目条件を設定する（最初に判定）</span>
-        </label>
-        ${ch.useCustomCheck ? `
-          <div class="row" style="margin-top:6px;">
-            <div class="col" style="max-width:140px;">
-              <label style="margin-top:0;">対象項目</label>
-              <select onchange="${escapeAttr(updCustomField)}">${fieldOpts}</select>
-            </div>
-            <div class="col" style="max-width:165px;">
-              <label style="margin-top:0;">一致方式</label>
-              <select onchange="${escapeAttr(updCustomMode)}">
-                <option value="exact" ${ch.customMatchMode === "exact" ? "selected" : ""}>完全一致</option>
-                <option value="includes" ${ch.customMatchMode === "includes" ? "selected" : ""}>部分一致</option>
-                <option value="oneOf" ${ch.customMatchMode === "oneOf" ? "selected" : ""}>複数候補のいずれか</option>
-              </select>
-            </div>
-            <div class="col">
-              <label style="margin-top:0;">期待する値</label>
-              ${customExpectedControl}
-            </div>
-            <div class="col">
-              <label style="margin-top:0;">役職不一致時の遷移先（任意）</label>
-              <select onchange="${escapeAttr(updCustomFail)}">
-                ${buildTargetSelectOptions(ch.customFailScene, true, "-- 通常遷移先と同じ --", false)}
-              </select>
-              ${getSceneTargetRefStatusHTML(ch.customFailScene, false)}
-            </div>
-          </div>
-        ` : ""}
-      </div>
-
-      ${statSectionHtml}
-      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="checkbox" ${ch.useRandomCheck ? "checked" : ""} onchange="${escapeAttr(updUseRandom)}" style="width:auto;margin:0;">
-          <span>ランダム判定を行う</span>
-        </label>
-        ${ch.useRandomCheck ? `<div class="row" style="margin-top:5px;align-items:flex-end;">
-          <div class="col" style="max-width:150px;"><label style="margin-top:0;">成功確率（%）</label><input type="number" min="0" max="100" value="${ch.randomSuccessRate}" onchange="${escapeAttr(updRandomRate)}"></div>
-          <div class="col"><label style="margin-top:0;">失敗時の遷移先（任意）</label><select onchange="${escapeAttr(updRandomFail)}">${buildTargetSelectOptions(ch.randomFailScene, true, "-- 通常遷移先と同じ --", false)}</select>${getSceneTargetRefStatusHTML(ch.randomFailScene, false)}</div>
-        </div>` : ""}
-      </div>
-      ${isHPEnabled() ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
-        <label style="margin-top:0;">この選択肢を選んだときのHP変動（減少はマイナス／回復はプラス）</label>
-        <input type="number" step="1" value="${Number(ch.hpChange) || 0}" oninput="${escapeAttr(updHPChange)}" placeholder="例：-20 または 15">
-      </div>` : ""}
-    </div>
-  `;
+  const roleCandidates = parseChoiceCandidates(((getCustomFieldDefByLabel("役職") || {}).options) || []);
+  const roleControl = roleCandidates.length
+    ? `<select onchange="${escapeAttr(isInline ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customExpected', this.value)` : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customExpected', this.value)`)}"><option value="">-- 役職を選択 --</option>${roleCandidates.map(v => `<option value="${escapeAttr(v)}" ${ch.customExpected === v ? "selected" : ""}>${escapeHTML(v)}</option>`).join("")}</select>`
+    : `<input type="text" value="${escapeAttr(ch.customExpected || "")}" oninput="${escapeAttr(isInline ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'customExpected', this.value, false)` : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'customExpected', this.value, false)`)}" placeholder="役職名">`;
+  const upd = (prop, noRender=false) => isInline
+    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, '${prop}', this.value${noRender ? ', false' : ''})`
+    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, '${prop}', this.value${noRender ? ', false' : ''})`;
+  const rmChoice = isInline ? `removeLineChoice(${sceneIdx}, ${lineIdx}, ${choiceIdx})` : `removeEditorChoice(${sceneIdx}, ${choiceIdx})`;
+  const mode = ch.judgmentMode || "none";
+  let judgmentSettings = "";
+  if (mode === "status" && isStatsEnabled()) {
+    judgmentSettings = `<div class="row" style="margin-top:6px;align-items:flex-end;">
+      <div class="col"><label style="margin-top:0;">判定ステータス</label><select onchange="${escapeAttr(upd('statKey'))}">${statOpts}</select></div>
+      <div class="col"><label style="margin-top:0;">成功条件（この値以上）</label><input type="number" value="${ch.statMin}" onchange="${escapeAttr(upd('statMin'))}"></div>
+      <div class="col"><label style="margin-top:0;">失敗時の移動先</label><select onchange="${escapeAttr(upd('failScene'))}">${buildTargetSelectOptions(ch.failScene, true, "-- 通常の移動先 --", false)}</select></div>
+    </div>`;
+  } else if (mode === "role") {
+    judgmentSettings = `<div class="row" style="margin-top:6px;align-items:flex-end;">
+      <div class="col"><label style="margin-top:0;">対象役職</label>${roleControl}</div>
+      <div class="col"><label style="margin-top:0;">役職が一致しない場合の移動先</label><select onchange="${escapeAttr(upd('customFailScene'))}">${buildTargetSelectOptions(ch.customFailScene, true, "-- 通常の移動先 --", false)}</select></div>
+    </div><div class="hint">役職が一致した場合は、上の通常の遷移先へ進みます。</div>`;
+  } else if (mode === "random") {
+    judgmentSettings = `<div class="row" style="margin-top:6px;align-items:flex-end;">
+      <div class="col" style="max-width:160px;"><label style="margin-top:0;">成功確率（%）</label><input type="number" min="0" max="100" value="${ch.randomSuccessRate}" onchange="${escapeAttr(upd('randomSuccessRate'))}"></div>
+      <div class="col"><label style="margin-top:0;">失敗時の移動先</label><select onchange="${escapeAttr(upd('randomFailScene'))}">${buildTargetSelectOptions(ch.randomFailScene, true, "-- 通常の移動先 --", false)}</select></div>
+    </div><div class="hint">1D100相当の抽選を行い、設定した成功確率以下の割合で成功します。</div>`;
+  }
+  const hpSettings = isHPEnabled() ? (mode === "status" || mode === "random"
+    ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><strong>判定結果によるHP変動</strong><div class="row" style="margin-top:5px;"><div class="col"><label style="margin-top:0;">成功時（減少はマイナス／回復はプラス）</label><input type="number" value="${Number(ch.hpSuccessChange) || 0}" oninput="${escapeAttr(upd('hpSuccessChange', true))}"></div><div class="col"><label style="margin-top:0;">失敗時（減少はマイナス／回復はプラス）</label><input type="number" value="${Number(ch.hpFailChange) || 0}" oninput="${escapeAttr(upd('hpFailChange', true))}"></div></div></div>`
+    : `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><label style="margin-top:0;">この選択肢を選んだときのHP変動（減少はマイナス／回復はプラス）</label><input type="number" step="1" value="${Number(ch.hpChange) || 0}" oninput="${escapeAttr(upd('hpChange', true))}" placeholder="例：-20 または 15"></div>`
+  ) : "";
+  return `<div class="choice-editor-row">
+    <div class="row"><div class="col"><label style="margin-top:0;">選択肢テキスト</label><input type="text" value="${escapeAttr(ch.label)}" oninput="${escapeAttr(upd('label', true))}"></div>
+    <div class="col"><label style="margin-top:0;">通常／判定成功時の遷移先</label><select onchange="${escapeAttr(upd('nextScene'))}">${buildTargetSelectOptions(ch.nextScene, true, "-- 遷移先を選択 --", isInline)}</select>${getSceneTargetRefStatusHTML(ch.nextScene, isInline)}</div>
+    <button type="button" class="btn btn-danger" style="padding:4px 8px;font-size:0.75rem;align-self:flex-end;" onclick="${escapeAttr(rmChoice)}">削除</button></div>
+    <div class="cond-sub-box"><label style="margin-top:0;">判定方式</label><select style="max-width:320px;" onchange="${escapeAttr(upd('judgmentMode'))}">
+      <option value="none" ${mode === "none" ? "selected" : ""}>判定方式を選択しない</option>
+      <option value="status" ${mode === "status" ? "selected" : ""} ${!isStatsEnabled() ? "disabled" : ""}>ステータス判定</option>
+      <option value="role" ${mode === "role" ? "selected" : ""}>役職判定</option>
+      <option value="random" ${mode === "random" ? "selected" : ""}>ランダム判定（1D100）</option>
+    </select>${judgmentSettings}</div>${hpSettings}</div>`;
 }
 
 function updateSceneHPZeroScene(sceneIdx, value) {
@@ -10807,8 +10681,13 @@ function addLineChoice(sceneIdx, lineIdx) {
 function updateLineChoiceField(sceneIdx, lineIdx, choiceIdx, prop, val, shouldRerender = true) {
   const ln = currentScenario.scenes[sceneIdx].lines[lineIdx];
   if (!ln || !Array.isArray(ln.choices) || !ln.choices[choiceIdx]) return;
-  if (prop === "statMin" || prop === "hpChange") {
+  if (["statMin", "hpChange", "hpSuccessChange", "hpFailChange"].includes(prop)) {
     ln.choices[choiceIdx][prop] = parseInt(val, 10) || 0;
+  } else if (prop === "judgmentMode") {
+    ln.choices[choiceIdx].judgmentMode = ["none", "status", "role", "random"].includes(val) ? val : "none";
+    ln.choices[choiceIdx].useStatCheck = val === "status";
+    ln.choices[choiceIdx].useCustomCheck = val === "role";
+    ln.choices[choiceIdx].useRandomCheck = val === "random";
   } else if (prop === "randomSuccessRate") {
     ln.choices[choiceIdx][prop] = clampNum(val, 0, 100, 50);
   } else if (prop === "useStatCheck" || prop === "useCustomCheck" || prop === "useRandomCheck") {
@@ -10870,8 +10749,13 @@ function addEditorChoice(sceneIdx) {
 function updateEditorChoice(sceneIdx, choiceIdx, prop, val, shouldRerender = true) {
   const sc = currentScenario.scenes[sceneIdx];
   if (!sc || !Array.isArray(sc.choices) || !sc.choices[choiceIdx]) return;
-  if (prop === "statMin" || prop === "hpChange") {
+  if (["statMin", "hpChange", "hpSuccessChange", "hpFailChange"].includes(prop)) {
     sc.choices[choiceIdx][prop] = parseInt(val, 10) || 0;
+  } else if (prop === "judgmentMode") {
+    sc.choices[choiceIdx].judgmentMode = ["none", "status", "role", "random"].includes(val) ? val : "none";
+    sc.choices[choiceIdx].useStatCheck = val === "status";
+    sc.choices[choiceIdx].useCustomCheck = val === "role";
+    sc.choices[choiceIdx].useRandomCheck = val === "random";
   } else if (prop === "randomSuccessRate") {
     sc.choices[choiceIdx][prop] = clampNum(val, 0, 100, 50);
   } else if (prop === "useStatCheck" || prop === "useCustomCheck" || prop === "useRandomCheck") {
