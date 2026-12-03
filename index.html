@@ -2123,6 +2123,10 @@
 
           <div id="create-custom-fields-area"></div>
 
+          <div id="create-hp-lock-note" class="hint" style="display:none; margin-top:10px; border:1px solid var(--success); border-radius:8px; padding:8px;">
+            <strong style="color:var(--success);">HP：シナリオ設定で固定</strong><br>HPはキャラクター作成時に編集できません。プレイ中の選択肢・イベントによって増減します。
+          </div>
+
           <div id="create-stat-section">
             <div class="hint" id="create-stat-cap-hint" style="margin-top:10px;">ステータス合計最大値：15</div>
             <div id="create-stat-inputs-area" class="row" style="margin-top:4px;"></div>
@@ -2154,6 +2158,7 @@
           <div class="play-header">
             <span>探索者：<strong id="hud-chara-name">アレン</strong>（一人称：<span id="hud-first-person">俺</span>）</span>
             <span id="hud-stats">筋力:5 / 知力:5 / 運:5</span>
+            <span id="hud-hp" role="status" aria-live="polite" aria-label="現在のHP" style="display:none; color:var(--success); font-weight:bold; padding:3px 9px; border:1px solid currentColor; border-radius:999px;"></span>
           </div>
 
           <!-- 現在地ステータス表示＆共有バー -->
@@ -2726,6 +2731,27 @@
               <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.8rem; margin-top:6px;" onclick="addEditorStatItem()">＋ ステータス項目を追加</button>
             </div>
 
+            <div class="scene-editor-block" style="margin-top:12px; border-color:var(--success);">
+              <strong style="color:var(--success);">HP管理設定</strong>
+              <label style="display:flex;align-items:center;gap:7px;margin-top:8px;cursor:pointer;">
+                <input type="checkbox" id="ed-preset-use-hp" style="width:auto;margin:0;" onchange="updatePresetUseHP(this.checked)">
+                <span>このシナリオでHPを使用する</span>
+              </label>
+              <div id="ed-preset-hp-options" style="margin-top:8px;">
+                <div class="row" style="align-items:flex-end;">
+                  <div class="col" style="max-width:220px;">
+                    <label style="margin-top:0;">初期HP</label>
+                    <input type="number" id="ed-preset-initial-hp" min="0" step="1" value="100" onchange="updatePresetInitialHP(this.value)">
+                  </div>
+                  <div class="col" style="max-width:220px;">
+                    <label style="margin-top:0;">最大HP（全プレイヤー共通）</label>
+                    <input type="number" id="ed-preset-max-hp" min="0" step="1" value="100" onchange="updatePresetMaxHP(this.value)">
+                  </div>
+                </div>
+                <div class="hint">初期HPは開始時のHP、最大HPは全プレイヤー共通の上限です。回復しても最大HPを超えません。HP使用時、キャラクター作成画面のHPはシナリオ設定で固定されます。HP0時の分岐先は各シーンの編集画面で個別に設定します。</div>
+              </div>
+            </div>
+
             <label style="margin-top:14px;">カスタム項目（役職など・選択式プルダウン／ランダム付与／ロック対応）</label>
             <div id="editor-custom-fields"></div>
             <button type="button" class="btn btn-sub" style="padding:6px 10px; font-size:0.8rem; margin-top:6px;" onclick="addEditorCustomField()">＋ カスタム項目を追加（例：役職）</button>
@@ -3154,7 +3180,11 @@ function normalizeChoiceItem(ch, firstStatKey = "str") {
     customFieldLabel: String(c.customFieldLabel || "役職").trim() || "役職",
     customMatchMode: ["exact", "includes", "oneOf"].includes(c.customMatchMode) ? c.customMatchMode : "exact",
     customExpected: String(c.customExpected || "").trim(),
-    customFailScene: String(c.customFailScene || "").trim()
+    customFailScene: String(c.customFailScene || "").trim(),
+    useRandomCheck: !!c.useRandomCheck,
+    randomSuccessRate: clampNum(c.randomSuccessRate, 0, 100, 50),
+    randomFailScene: String(c.randomFailScene || "").trim(),
+    hpChange: clampNum(c.hpChange, -999999, 999999, 0)
   };
 }
 
@@ -3458,6 +3488,9 @@ let charaData = {
   thirdPerson: "あいつ",
   profile: "好奇心旺盛な探索者。古い遺跡や未知の遺物に惹かれがち。",
   stats: { str: 5, int: 5, luk: 5 },
+  currentHP: 100,
+  hpAppliedEvents: [],
+  hpScenarioKey: "",
   customValues: { "役職": "見習い探索者" },
   lockedCustomFields: {},
   fullbodyImage: makeFullbodySVG("アレン", "#6c8cff", "🗡️"),
@@ -3484,7 +3517,8 @@ let playerActionLogs = {};
 const storyLineState = {
   sceneId: null,
   lineIndex: 0,
-  choicesRevealed: false
+  choicesRevealed: false,
+  hpZeroPending: false
 };
 const mainStoryLogs = [];
 const completedChapterIds = new Set();
@@ -3522,6 +3556,7 @@ let selectedMapSpotIdx = 0;
 let selectedMapTargetKey = "";
 
 const guestAssignedSpotMap = new Map();
+const npcAssignedSpotMap = new Map();
 const mapDrawnLineMap = new Map();
 
 let activeGlossaryGenre = "__ALL__";
@@ -3783,6 +3818,78 @@ function buildTargetSelectOptions(currentValue, includeEmptyOption = true, empty
 // ==================== ステータス項目＆カスタム項目（自由入力・選択式・ランダム・ロック）ヘルパー ====================
 function isStatsEnabled() {
   return !!(currentScenario && currentScenario.charaPreset && currentScenario.charaPreset.useStats !== false);
+}
+
+function isHPEnabled() {
+  return !!(currentScenario && currentScenario.charaPreset && currentScenario.charaPreset.useHP);
+}
+
+function getInitialHP() {
+  const preset = currentScenario && currentScenario.charaPreset ? currentScenario.charaPreset : {};
+  return Math.min(clampNum(preset.initialHP, 0, 999999, 100), getMaxHP());
+}
+
+function getMaxHP() {
+  return clampNum(currentScenario && currentScenario.charaPreset ? currentScenario.charaPreset.maxHP : 100, 0, 999999, 100);
+}
+
+function ensureCharacterHP() {
+  if (!charaData || typeof charaData !== "object") return;
+  const scenarioKey = String((currentScenario && currentScenario.title) || "default");
+  if (charaData.hpScenarioKey !== scenarioKey) {
+    charaData.currentHP = getInitialHP();
+    charaData.hpAppliedEvents = [];
+    charaData.hpScenarioKey = scenarioKey;
+  }
+  if (!Number.isFinite(Number(charaData.currentHP))) charaData.currentHP = getInitialHP();
+  charaData.currentHP = Math.min(getMaxHP(), Math.max(0, Number(charaData.currentHP)));
+  if (!Array.isArray(charaData.hpAppliedEvents)) charaData.hpAppliedEvents = [];
+}
+
+function persistCurrentCharacterState() {
+  if (!charaData || !charaData.id) return;
+  upsertSavedCharacterSlot(charaData);
+  persistCharaAndSlots();
+  saveStoryProgressForChara(charaData.id);
+}
+
+function applyHPChange(rawDelta, sourceLabel, eventKey = "") {
+  if (!isHPEnabled()) return { changed: false, reachedZero: false, before: 0, after: 0, delta: 0 };
+  ensureCharacterHP();
+  const delta = Math.trunc(Number(rawDelta) || 0);
+  if (!delta) return { changed: false, reachedZero: false, before: charaData.currentHP, after: charaData.currentHP, delta: 0 };
+  const before = charaData.currentHP;
+  charaData.currentHP = Math.min(getMaxHP(), Math.max(0, before + delta));
+  if (eventKey) {
+    if (!charaData.hpAppliedEvents.includes(eventKey)) charaData.hpAppliedEvents.push(eventKey);
+  }
+  const after = charaData.currentHP;
+  const amountText = `${delta > 0 ? "+" : ""}${delta}`;
+  playHistory.push(`${sourceLabel || "HP変動"}：[HP ${amountText}] ${before} → ${after}`);
+  updateHUD();
+  persistCurrentCharacterState();
+  return { changed: true, reachedZero: after <= 0, before, after, delta };
+}
+
+function goToHPZeroScene(sourceScene = null) {
+  if (!isHPEnabled()) return false;
+  const sceneForRule = sourceScene || currentScenario.scenes.find(s => s.id === currentSceneId);
+  const target = String((sceneForRule || {}).hpZeroSceneId || "").trim();
+  if (!target) return false;
+  const resolvedId = resolveTargetSceneId(target);
+  const nextSc = currentScenario.scenes.find(s => s.id === resolvedId);
+  if (!nextSc) return false;
+  const fromScene = sceneForRule || currentScenario.scenes.find(s => s.id === currentSceneId);
+  playHistory.push(`${formatText((fromScene || {}).location || "現在のシーン" )}：HPが0になったため「${formatText(nextSc.location || nextSc.id)}」へ移動`);
+  autoRouteTriggeredInCycle.clear();
+  currentSceneId = nextSc.id;
+  storyLineState.sceneId = nextSc.id;
+  storyLineState.lineIndex = 0;
+  storyLineState.choicesRevealed = false;
+  storyLineState.hpZeroPending = false;
+  saveStoryProgressForChara(charaData.id);
+  renderScene();
+  return true;
 }
 
 function getStatItems() {
@@ -4146,6 +4253,9 @@ function normalizeScenario(raw) {
   copy.charaPreset = {
     creatableMemo: String(presetRaw.creatableMemo || ""),
     useStats: presetRaw.useStats !== undefined ? !!presetRaw.useStats : true,
+    useHP: !!presetRaw.useHP,
+    initialHP: Math.min(clampNum(presetRaw.initialHP, 0, 999999, 100), clampNum(presetRaw.maxHP, 0, 999999, 100)),
+    maxHP: clampNum(presetRaw.maxHP, 0, 999999, 100),
     maxStatTotal: clampNum(presetRaw.maxStatTotal, 1, 999, defaultMaxSum),
     statItems,
     stats: statsMap,
@@ -4182,8 +4292,11 @@ function normalizeScenario(raw) {
   }
 
   const firstStatKey = statItems[0] ? statItems[0].key : "str";
+  const legacyHPZeroSceneId = String((copy.charaPreset || {}).hpZeroSceneId || "");
   copy.scenes = Array.isArray(copy.scenes) && copy.scenes.length > 0 ? copy.scenes : [];
   copy.scenes.forEach((s, idx) => {
+    // 旧バージョンのシナリオ全体設定は、互換性のため各シーンへ引き継ぐ。
+    s.hpZeroSceneId = String(s.hpZeroSceneId || legacyHPZeroSceneId || "");
     s.id = String((s.id !== undefined && String(s.id).trim() !== "") ? s.id : ("#" + (idx + 1)));
     s.group = String(s.group || "");
     s.image = s.image || "";
@@ -4199,9 +4312,9 @@ function normalizeScenario(raw) {
     } else {
       s.lines = s.lines
         .filter(ln => ln && ln.type !== "player")
-        .map(ln => {
+        .map((ln, lineIdx) => {
           const lineImg = String(ln.image || "");
-          if (ln.type === "choice") {
+    if (ln.type === "choice") {
             const lineChoices = Array.isArray(ln.choices) && ln.choices.length > 0
               ? ln.choices.map(ch => normalizeChoiceItem(ch, firstStatKey))
               : [normalizeChoiceItem({ label: "次のシーンへ進む", nextScene: "", useStatCheck: false, statKey: firstStatKey, statMin: 5, failScene: "" }, firstStatKey)];
@@ -4211,6 +4324,15 @@ function normalizeScenario(raw) {
               text: String(ln.text || ""),
               image: lineImg,
               choices: lineChoices
+            };
+          }
+          if (ln.type === "hp") {
+            return {
+              type: "hp",
+              eventId: String(ln.eventId || `${s.id}_hp_${lineIdx}`),
+              text: String(ln.text || "HPが変動した。"),
+              hpChange: clampNum(ln.hpChange, -999999, 999999, 0),
+              image: lineImg
             };
           }
           return {
@@ -4588,6 +4710,8 @@ function renderCreatableCharaGuideBox() {
 function prepareNewCharacterCreationForm() {
   const preset = currentScenario.charaPreset || { creatableMemo: "", useStats: true, maxStatTotal: 15, statItems: DEFAULT_STAT_ITEMS, stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
   renderCreatableCharaGuideBox();
+  const hpLockNote = document.getElementById("create-hp-lock-note");
+  if (hpLockNote) hpLockNote.style.display = isHPEnabled() ? "block" : "none";
 
   document.getElementById("create-cfg-name").value = "";
   document.getElementById("create-cfg-gender").value = "男性";
@@ -4703,6 +4827,9 @@ function confirmNewCharacterAndStart() {
     thirdPerson: document.getElementById("create-cfg-third").value.trim() || "あの人",
     profile: document.getElementById("create-cfg-profile").value || "",
     stats: statsVals,
+    currentHP: getInitialHP(),
+    hpAppliedEvents: [],
+    hpScenarioKey: String(currentScenario.title || "default"),
     customValues,
     lockedCustomFields,
     fullbodyImage: makeFullbodySVG(name, "#6c8cff", "🗡️"),
@@ -4720,6 +4847,7 @@ function confirmNewCharacterAndStart() {
   currentSceneId = currentScenario.startScene;
   playHistory = [];
   playerActionLogs = {};
+  storyLineState.hpZeroPending = false;
   mainStoryLogs.length = 0;
   completedChapterIds.clear();
   recommendedNextChapterId = null;
@@ -4759,7 +4887,10 @@ function saveStoryProgressForChara(charaId) {
   safeStorageSetItem(getCharaProgressKey(charaId || charaData.id), JSON.stringify({
     sceneId: currentSceneId,
     history: playHistory,
-    actionLogs: playerActionLogs
+    actionLogs: playerActionLogs,
+    currentHP: Number.isFinite(Number(charaData.currentHP)) ? Number(charaData.currentHP) : getInitialHP(),
+    hpAppliedEvents: Array.isArray(charaData.hpAppliedEvents) ? charaData.hpAppliedEvents : [],
+    hpScenarioKey: String(charaData.hpScenarioKey || currentScenario.title || "default")
   }));
 }
 
@@ -4775,6 +4906,11 @@ function loadStoryProgressForChara(charaId) {
       currentSceneId = parsed.sceneId;
       playHistory = Array.isArray(parsed.history) ? parsed.history : [];
       playerActionLogs = (parsed.actionLogs && typeof parsed.actionLogs === "object") ? parsed.actionLogs : {};
+      if (Number.isFinite(Number(parsed.currentHP))) charaData.currentHP = Math.max(0, Number(parsed.currentHP));
+      if (Array.isArray(parsed.hpAppliedEvents)) charaData.hpAppliedEvents = parsed.hpAppliedEvents;
+      charaData.hpScenarioKey = String((currentScenario && currentScenario.title) || "default");
+      storyLineState.hpZeroPending = false;
+      ensureCharacterHP();
       return true;
     }
   } catch (e) {}
@@ -5651,6 +5787,7 @@ function importPlayDataJSON(event) {
       }
 
       guestAssignedSpotMap.clear();
+      npcAssignedSpotMap.clear();
       mapDrawnLineMap.clear();
 
       updateHUD();
@@ -5870,6 +6007,18 @@ function updateHUD() {
       stEl.textContent = formatStatsSummary(charaData.stats);
     } else {
       stEl.style.display = "none";
+    }
+  }
+  const hpEl = document.getElementById("hud-hp");
+  if (hpEl) {
+    if (isHPEnabled()) {
+      ensureCharacterHP();
+      hpEl.style.display = "";
+      hpEl.textContent = `HP：${charaData.currentHP} / ${getMaxHP()}`;
+      hpEl.style.color = charaData.currentHP <= 0 ? "var(--danger)" : "var(--success)";
+    } else {
+      hpEl.style.display = "none";
+      hpEl.textContent = "";
     }
   }
   updateTopbarAndRailVisibility();
@@ -6120,6 +6269,7 @@ function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
   applyScenarioCharaPreset(currentScenario, preserveProgress);
 
   guestAssignedSpotMap.clear();
+  npcAssignedSpotMap.clear();
   mapDrawnLineMap.clear();
   autoRouteTriggeredInCycle.clear();
 
@@ -6439,6 +6589,7 @@ function renderScene() {
     storyLineState.sceneId = scene.id;
     storyLineState.lineIndex = 0;
     storyLineState.choicesRevealed = false;
+    storyLineState.hpZeroPending = false;
   }
 
   const lines = Array.isArray(scene.lines) ? scene.lines : [];
@@ -6475,9 +6626,37 @@ function renderScene() {
     const isLastLine = idx >= totalLines - 1;
 
     progEl.textContent = `表示中：${idx + 1} / ${totalLines} 行目`;
-    prevBtn.disabled = (idx <= 0);
+    prevBtn.disabled = (idx <= 0 || !!storyLineState.hpZeroPending);
 
-    if (ln.type === "choice") {
+    if (ln.type === "hp") {
+      const hpEventKey = `${scene.id}::${ln.eventId || idx}`;
+      if (isHPEnabled() && !((charaData.hpAppliedEvents || []).includes(hpEventKey))) {
+        applyHPChange(ln.hpChange, `シーン「${formatText(scene.location)}」HPイベント`, hpEventKey);
+      }
+      if (isHPEnabled() && Number(charaData.currentHP) <= 0 && scene.hpZeroSceneId) {
+        // 結果メッセージを表示してから「すすむ」で、このシーン固有のHP0分岐へ移動する。
+        storyLineState.hpZeroPending = true;
+      }
+      streamEl.innerHTML = `<div class="narration-box">${escapeHTML(formatText(ln.text || "HPが変動した。"))}<div style="margin-top:8px;color:${Number(ln.hpChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}</div>`;
+      if (storyLineState.hpZeroPending) {
+        prevBtn.disabled = true;
+        nextBtn.disabled = false;
+        nextBtn.textContent = "HP0の分岐へ →";
+      } else if (!isLastLine) {
+        nextBtn.disabled = false;
+        nextBtn.textContent = "すすむ →";
+      } else {
+        const hasTrailingChoices = !scene.isEnding && scene.hasChoices && Array.isArray(scene.choices) && scene.choices.length > 0;
+        if (hasTrailingChoices) {
+          storyLineState.choicesRevealed = true;
+          nextBtn.disabled = true;
+          nextBtn.textContent = "選択肢から選択";
+        } else {
+          nextBtn.disabled = false;
+          nextBtn.textContent = scene.isEnding ? "結末を記録する →" : "次のシーンへ →";
+        }
+      }
+    } else if (ln.type === "choice") {
       storyLineState.choicesRevealed = true;
       activeInlineChoiceLine = ln;
       nextBtn.disabled = true;
@@ -6631,6 +6810,10 @@ function nextStoryLine() {
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
   const lines = Array.isArray(scene.lines) ? scene.lines : [];
+  if (storyLineState.hpZeroPending && isHPEnabled() && Number(charaData.currentHP) <= 0) {
+    storyLineState.hpZeroPending = false;
+    if (goToHPZeroScene(scene)) return;
+  }
 
   if (lines.length > 0 && storyLineState.lineIndex < lines.length - 1) {
     storyLineState.lineIndex += 1;
@@ -6705,6 +6888,8 @@ function buildChoiceConditionSummary(ch) {
     const val = getStatValue(charaData.stats, ch.statKey, 5);
     parts.push(`${statLabel} ${ch.statMin}以上（現在:${val}）`);
   }
+  if (ch.useRandomCheck) parts.push(`ランダム判定：成功率${ch.randomSuccessRate}%`);
+  if (isHPEnabled() && Number(ch.hpChange)) parts.push(`HP ${Number(ch.hpChange) > 0 ? "+" : ""}${Number(ch.hpChange)}`);
   return parts.join(" ／ ");
 }
 
@@ -6774,6 +6959,22 @@ function selectChoice(choiceIdx, isInline = false) {
     }
   }
 
+  // 3. ランダム判定（成功時は通常遷移、失敗時は指定先があればそちらへ）
+  if (choice.useRandomCheck) {
+    const rate = clampNum(choice.randomSuccessRate, 0, 100, 50);
+    const success = Math.random() * 100 < rate;
+    resultNote = resultNote ? `${resultNote} / [ランダム判定${success ? "成功" : "失敗"}：${rate}%]` : `[ランダム判定${success ? "成功" : "失敗"}：${rate}%]`;
+    if (!success && choice.randomFailScene) chosenTarget = choice.randomFailScene;
+  }
+
+  // 4. 選択肢に設定されたHP増減を適用。HP0時は専用分岐を最優先する。
+  if (isHPEnabled() && Number(choice.hpChange)) {
+    const hpResult = applyHPChange(choice.hpChange, `選択肢「${formatText(choice.label)}」`);
+    if (hpResult.reachedZero && scene.hpZeroSceneId) {
+      if (goToHPZeroScene(scene)) return;
+    }
+  }
+
   playHistory.push(`${formatText(scene.location)}：「${formatText(choice.label)}」${resultNote}`);
 
   if (isInline) {
@@ -6801,7 +7002,8 @@ function buildEndingLogRawText(scene) {
   const titleText = formatText(scene.endingTitle || "冒険完了");
   const historyLines = playHistory.length > 0 ? playHistory.map(h => "・" + h).join("\n") : "・探索を進めた";
   const statsLine = isStatsEnabled() ? `能力値：${formatStatsSummary(charaData.stats)}\n` : "";
-  return `【${currentScenario.title}】\n探索者：${charaData.name}（${locInfo.chapterTitle} / ${locInfo.location}）\n${statsLine}到達：${titleText}\n\n＜行動履歴＞\n${historyLines}`;
+  const hpLine = isHPEnabled() ? `現在HP：${Number(charaData.currentHP) || 0}\n` : "";
+  return `【${currentScenario.title}】\n探索者：${charaData.name}（${locInfo.chapterTitle} / ${locInfo.location}）\n${statsLine}${hpLine}到達：${titleText}\n\n＜行動履歴＞\n${historyLines}`;
 }
 
 function showEndingBox(scene) {
@@ -7020,18 +7222,34 @@ function getGuestAssignedSpotIndex(guest) {
   let candidateIndices = [];
   if (Array.isArray(guest.desiredSpots) && guest.desiredSpots.length > 0) {
     spots.forEach((sp, i) => {
-      if (guest.desiredSpots.includes(sp.name)) {
-        candidateIndices.push(i);
-      }
+      if (guest.desiredSpots.includes(sp.name)) candidateIndices.push(i);
     });
-  }
-  if (candidateIndices.length === 0) {
+    // 出現希望エリアが設定されている場合、該当エリアがなければ勝手に別エリアへ出さない。
+    if (candidateIndices.length === 0) return -1;
+  } else {
     candidateIndices = spots.map((_, i) => i);
   }
 
   const chosenIdx = candidateIndices[Math.floor(Math.random() * candidateIndices.length)];
   guestAssignedSpotMap.set(guest.id, chosenIdx);
   return chosenIdx;
+}
+
+function getNPCAssignedSpotIndex(npcId) {
+  const spots = currentScenario.mapSpots || [];
+  if (!npcId || !spots.length) return -1;
+  if (npcAssignedSpotMap.has(npcId)) {
+    const savedIdx = npcAssignedSpotMap.get(npcId);
+    if (savedIdx >= 0 && savedIdx < spots.length) return savedIdx;
+  }
+  const candidates = [];
+  spots.forEach((spot, idx) => {
+    if ((spot.entities || []).some(ent => ent.kind !== "object" && String(ent.npcId || "") === String(npcId))) candidates.push(idx);
+  });
+  if (!candidates.length) return -1;
+  const selected = candidates[Math.floor(Math.random() * candidates.length)];
+  npcAssignedSpotMap.set(npcId, selected);
+  return selected;
 }
 
 function getDrawnLineForTarget(targetKey, rawPool, fallbackExprKey = "normal", fallbackText = "「……」") {
@@ -7058,6 +7276,7 @@ function getDrawnLineForTarget(targetKey, rawPool, fallbackExprKey = "normal", f
 
 function resetMapPlacementsAndLines() {
   guestAssignedSpotMap.clear();
+  npcAssignedSpotMap.clear();
   mapDrawnLineMap.clear();
   selectedMapTargetKey = "";
   renderMapTab();
@@ -7069,6 +7288,7 @@ function resetMapPlacementsAndLines() {
 
 function getEntitiesForMapSpot(spot, spotIdx) {
   const list = [];
+  const shownNpcIds = new Set();
 
   (spot.entities || []).forEach((ent, eIdx) => {
     if (ent.kind === "object") {
@@ -7081,6 +7301,9 @@ function getEntitiesForMapSpot(spot, spotIdx) {
         text: formatText(ent.text || "特に変わった様子はない。")
       });
     } else {
+      const npcId = String(ent.npcId || "");
+      if (npcId && (getNPCAssignedSpotIndex(npcId) !== spotIdx || shownNpcIds.has(npcId))) return;
+      if (npcId) shownNpcIds.add(npcId);
       const npcObj = getNPCById(ent.npcId) || (currentScenario.npcs || []).find(n => n.name === ent.name) || null;
       const npcName = npcObj ? npcObj.name : (ent.name || "NPC");
       const npcExprs = npcObj ? npcObj.expressions : DEFAULT_EXPR_DEFS;
@@ -7899,6 +8122,14 @@ function renderEditor() {
   if (statsBlock) statsBlock.style.display = statsEnabled ? "block" : "none";
 
   document.getElementById("ed-preset-max-total").value = preset.maxStatTotal || 15;
+  const useHPEl = document.getElementById("ed-preset-use-hp");
+  const hpOptionsEl = document.getElementById("ed-preset-hp-options");
+  const initialHPEl = document.getElementById("ed-preset-initial-hp");
+  const maxHPEl = document.getElementById("ed-preset-max-hp");
+  if (useHPEl) useHPEl.checked = !!preset.useHP;
+  if (hpOptionsEl) hpOptionsEl.style.display = preset.useHP ? "block" : "none";
+  if (initialHPEl) initialHPEl.value = clampNum(preset.initialHP, 0, 999999, 100);
+  if (maxHPEl) maxHPEl.value = clampNum(preset.maxHP, 0, 999999, 100);
 
   renderEditorStatItems();
   renderEditorCustomFields();
@@ -7970,6 +8201,45 @@ function clearTitleLogoImage() {
   if (prev) prev.src = DEFAULT_IMAGES.logo;
   updateHomeSummary();
   updateTopbarAndRailVisibility();
+  scheduleEditorDraftSave();
+}
+
+function updatePresetUseHP(checked) {
+  if (!currentScenario.charaPreset) currentScenario.charaPreset = {};
+  currentScenario.charaPreset.useHP = !!checked;
+  const options = document.getElementById("ed-preset-hp-options");
+  if (options) options.style.display = checked ? "block" : "none";
+  const note = document.getElementById("create-hp-lock-note");
+  if (note) note.style.display = checked ? "block" : "none";
+  updateHUD();
+  renderEditorScenes();
+  scheduleEditorDraftSave();
+}
+
+function updatePresetInitialHP(value) {
+  if (!currentScenario.charaPreset) currentScenario.charaPreset = {};
+  const amount = clampNum(value, 0, 999999, 100);
+  const maxHP = getMaxHP();
+  currentScenario.charaPreset.initialHP = Math.min(amount, maxHP);
+  const el = document.getElementById("ed-preset-initial-hp");
+  if (el) el.value = currentScenario.charaPreset.initialHP;
+  scheduleEditorDraftSave();
+}
+
+function updatePresetMaxHP(value) {
+  if (!currentScenario.charaPreset) currentScenario.charaPreset = {};
+  const amount = clampNum(value, 0, 999999, 100);
+  currentScenario.charaPreset.maxHP = amount;
+  currentScenario.charaPreset.initialHP = Math.min(clampNum(currentScenario.charaPreset.initialHP, 0, 999999, 100), amount);
+  const maxEl = document.getElementById("ed-preset-max-hp");
+  const initialEl = document.getElementById("ed-preset-initial-hp");
+  if (maxEl) maxEl.value = amount;
+  if (initialEl) initialEl.value = currentScenario.charaPreset.initialHP;
+  if (charaData && isHPEnabled()) {
+    ensureCharacterHP();
+    updateHUD();
+    persistCurrentCharacterState();
+  }
   scheduleEditorDraftSave();
 }
 
@@ -8705,6 +8975,7 @@ function removeMapSpot(idx) {
 }
 
 function addMapEntity(spotIdx, kind) {
+  npcAssignedSpotMap.clear();
   const sp = currentScenario.mapSpots[spotIdx];
   if (!sp) return;
   if (!Array.isArray(sp.entities)) sp.entities = [];
@@ -8728,6 +8999,7 @@ function addMapEntity(spotIdx, kind) {
 }
 
 function changeMapEntityNPC(spotIdx, entIdx, npcId) {
+  npcAssignedSpotMap.clear();
   const ent = currentScenario.mapSpots[spotIdx] && currentScenario.mapSpots[spotIdx].entities[entIdx];
   if (!ent) return;
   const npcObj = getNPCById(npcId);
@@ -8774,6 +9046,7 @@ function removeMapEntityLine(spotIdx, entIdx, lineIdx) {
 }
 
 function removeMapEntity(spotIdx, entIdx) {
+  npcAssignedSpotMap.clear();
   const sp = currentScenario.mapSpots[spotIdx];
   if (!sp || !Array.isArray(sp.entities)) return;
   sp.entities.splice(entIdx, 1);
@@ -9253,6 +9526,28 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
 
   const linesHtml = lines.map((ln, lIdx) => {
 
+    if (ln.type === "hp") {
+      return `
+        <div class="line-step-card" style="border-color:var(--success);" draggable="true" ondragstart="onSceneLineDragStart(event, ${globalIdx}, ${lIdx})" ondragover="onSceneLineDragOver(event)" ondrop="onSceneLineDrop(event, ${globalIdx}, ${lIdx})" ondragend="onSceneLineDragEnd(event)">
+          <div class="row" style="justify-content:space-between;align-items:center;">
+            <strong style="color:var(--success);font-size:0.82rem;">${lIdx + 1}行目：HP変動イベント</strong>
+            <div class="row">
+              <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:0.7rem;" onclick="moveSceneLine(${globalIdx}, ${lIdx}, -1)">↑</button>
+              <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:0.7rem;" onclick="moveSceneLine(${globalIdx}, ${lIdx}, 1)">↓</button>
+              <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:0.7rem;" onclick="duplicateSceneLine(${globalIdx}, ${lIdx})">複製</button>
+              <button type="button" class="btn btn-danger" style="padding:2px 7px;font-size:0.7rem;" onclick="removeSceneLine(${globalIdx}, ${lIdx})">削除</button>
+            </div>
+          </div>
+          <label style="margin-top:6px;">行の種類</label>
+          <select onchange="changeLineType(${globalIdx}, ${lIdx}, this.value)"><option value="hp" selected>HP変動・回復</option><option value="narration">地文・ナレーション</option><option value="npc">NPCセリフ</option></select>
+          <label>表示メッセージ</label>
+          <input type="text" value="${escapeAttr(ln.text || "HPが変動した。")}" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value)" placeholder="例：罠のダメージを受けた！">
+          <label>HP変動量（減少はマイナス／回復はプラス）</label>
+          <input type="number" step="1" value="${Number(ln.hpChange) || 0}" oninput="updateLineField(${globalIdx}, ${lIdx}, 'hpChange', this.value, false)" placeholder="例：-20 または 30">
+          <div class="hint">この行がプレイ中に表示された時点で1回だけHPに反映されます。</div>
+        </div>
+      `;
+    }
 
     if (ln.type === "choice") {
       const lChoices = Array.isArray(ln.choices) ? ln.choices : [];
@@ -9307,8 +9602,9 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
           <div class="col" style="max-width:150px;">
             <label style="margin-top:0;">種別</label>
             <select onchange="changeLineType(${globalIdx}, ${lIdx}, this.value)">
-              <option value="narration" ${ln.type !== "npc" ? "selected" : ""}>地文・ナレーション</option>
+              <option value="narration" ${ln.type === "narration" ? "selected" : ""}>地文・ナレーション</option>
               <option value="npc" ${ln.type === "npc" ? "selected" : ""}>NPCセリフ</option>
+              <option value="hp" ${ln.type === "hp" ? "selected" : ""}>HP変動・回復</option>
             </select>
           </div>
           ${ln.type === "npc" ? `
@@ -9371,6 +9667,18 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
         </div>
       </div>
 
+      ${isHPEnabled() ? `
+        <div class="role-route-box" style="border-color:var(--success);">
+          <strong style="font-size:0.84rem;color:var(--success);">このシーンのHP0時分岐</strong>
+          <label style="margin-top:6px;">HPが0になったときの移動先</label>
+          <select onchange="updateSceneHPZeroScene(${globalIdx}, this.value)">
+            <option value="" ${!sc.hpZeroSceneId ? "selected" : ""}>（分岐しない）</option>
+            ${(currentScenario.scenes || []).map(target => `<option value="${escapeAttr(target.id)}" ${sc.hpZeroSceneId === target.id ? "selected" : ""}>${escapeHTML(target.id)}：${escapeHTML(target.location || "名称未設定")}</option>`).join("")}
+          </select>
+          <div class="hint">このシーン内でHPが0になった場合だけ、ここで指定したシーンへ移動します。未設定ならHP0でも自動移動しません。</div>
+        </div>
+      ` : ""}
+
       <div class="hint" style="margin:8px 0;">画像・背景・立ち絵の設定は、テキスト／分岐編集の後に「ビジュアル編集」でまとめて行えます。</div>
 
       <!-- シーン突入時の役職自動ルート分岐 -->
@@ -9400,6 +9708,7 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
             <button type="button" class="btn btn-sub" onclick="addSceneLineFromPalette(${globalIdx}, 'narration')">地文を追加</button>
             <button type="button" class="btn btn-sub" onclick="addSceneLineFromPalette(${globalIdx}, 'npc')">NPCセリフを追加</button>
             <button type="button" class="btn btn-sub" onclick="addSceneLineFromPalette(${globalIdx}, 'choice')">選択肢分岐を追加</button>
+            ${isHPEnabled() ? `<button type="button" class="btn btn-sub" style="border-color:var(--success);color:var(--success);" onclick="addSceneLineFromPalette(${globalIdx}, 'hp')">HP変動・回復を追加</button>` : ""}
           </div>
           <div class="scene-line-palette-hint">選択した行の直後、または末尾へ挿入します。追加後は自動保存されます。</div>
         </aside>
@@ -9521,6 +9830,7 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
   const lineIdx = Math.max(0, focusedEditorLineIdx);
   const ln = lines[lineIdx] || null;
   const isChoice = !!ln && ln.type === "choice";
+  const isHPLine = !!ln && ln.type === "hp";
   const npc = ln && ln.type === "npc" ? getNPCById(ln.npcId) : null;
   const expr = npc ? getExprByKey(ln.exprKey || "normal", npc.expressions) : null;
   const characterImage = (expr && expr.img) || (npc && npc.fullbodyImage) || "";
@@ -9528,11 +9838,11 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
   const lineImage = ln ? getLineImageSrc(ln) : "";
   const stageImage = sceneImage;
   const dialogueText = !ln ? "（このシーンにはまだ行がありません）" :
-    isChoice ? (ln.prompt || ln.text || "選択肢") : (ln.text || "（テキスト未入力）");
+    isChoice ? (ln.prompt || ln.text || "選択肢") : (ln.type === "hp" ? `${ln.text || "HPが変動した。"}（HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}）` : (ln.text || "（テキスト未入力）"));
   const choiceItems = isChoice && Array.isArray(ln.choices) ? ln.choices : [];
   const listHtml = lines.map((item, idx) => {
-    const type = item.type === "choice" ? "choice" : item.type === "npc" ? "npc" : "narration";
-    const label = type === "choice" ? "選択肢分岐" : type === "npc" ? `NPC：${(getNPCById(item.npcId) || {}).name || "未設定"}` : "地文";
+    const type = item.type === "choice" ? "choice" : item.type === "npc" ? "npc" : item.type === "hp" ? "hp" : "narration";
+    const label = type === "choice" ? "選択肢分岐" : type === "npc" ? `NPC：${(getNPCById(item.npcId) || {}).name || "未設定"}` : type === "hp" ? "HP変動・回復" : "地文";
     const preview = String(type === "choice" ? (item.prompt || item.text || "") : (item.text || "")).replace(/\s+/g, " ").slice(0, 58);
     return `<button type="button" class="scene-visual-line-item line-type-${type} ${idx === lineIdx ? "active" : ""}" onclick="selectEditorVisualLine(${idx})"><strong>${idx + 1}. ${escapeHTML(label)}</strong><div class="hint">${escapeHTML(preview || "テキスト未入力")}</div></button>`;
   }).join("");
@@ -10027,6 +10337,18 @@ function buildChoiceEditorRowHTML(sceneIdx, choiceIdx, ch, isInline, lineIdx) {
   const updFail = isInline
     ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'failScene', this.value)`
     : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'failScene', this.value)`;
+  const updUseRandom = isInline
+    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'useRandomCheck', this.checked)`
+    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'useRandomCheck', this.checked)`;
+  const updRandomRate = isInline
+    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'randomSuccessRate', this.value)`
+    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'randomSuccessRate', this.value)`;
+  const updRandomFail = isInline
+    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'randomFailScene', this.value)`
+    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'randomFailScene', this.value)`;
+  const updHPChange = isInline
+    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'hpChange', this.value, false)`
+    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'hpChange', this.value, false)`;
   const rmChoice = isInline
     ? `removeLineChoice(${sceneIdx}, ${lineIdx}, ${choiceIdx})`
     : `removeEditorChoice(${sceneIdx}, ${choiceIdx})`;
@@ -10118,8 +10440,29 @@ function buildChoiceEditorRowHTML(sceneIdx, choiceIdx, ch, isInline, lineIdx) {
       </div>
 
       ${statSectionHtml}
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" ${ch.useRandomCheck ? "checked" : ""} onchange="${escapeAttr(updUseRandom)}" style="width:auto;margin:0;">
+          <span>ランダム判定を行う</span>
+        </label>
+        ${ch.useRandomCheck ? `<div class="row" style="margin-top:5px;align-items:flex-end;">
+          <div class="col" style="max-width:150px;"><label style="margin-top:0;">成功確率（%）</label><input type="number" min="0" max="100" value="${ch.randomSuccessRate}" onchange="${escapeAttr(updRandomRate)}"></div>
+          <div class="col"><label style="margin-top:0;">失敗時の遷移先（任意）</label><select onchange="${escapeAttr(updRandomFail)}">${buildTargetSelectOptions(ch.randomFailScene, true, "-- 通常遷移先と同じ --", false)}</select>${getSceneTargetRefStatusHTML(ch.randomFailScene, false)}</div>
+        </div>` : ""}
+      </div>
+      ${isHPEnabled() ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+        <label style="margin-top:0;">この選択肢を選んだときのHP変動（減少はマイナス／回復はプラス）</label>
+        <input type="number" step="1" value="${Number(ch.hpChange) || 0}" oninput="${escapeAttr(updHPChange)}" placeholder="例：-20 または 15">
+      </div>` : ""}
     </div>
   `;
+}
+
+function updateSceneHPZeroScene(sceneIdx, value) {
+  const scene = currentScenario.scenes[sceneIdx];
+  if (!scene) return;
+  scene.hpZeroSceneId = String(value || "");
+  scheduleEditorDraftSave();
 }
 
 function updateSceneGroup(sceneIdx, val) {
@@ -10344,6 +10687,7 @@ function duplicateSceneLine(sceneIdx, lineIdx) {
   const sc = currentScenario.scenes[sceneIdx];
   if (!sc || !Array.isArray(sc.lines) || !sc.lines[lineIdx]) return;
   const copy = JSON.parse(JSON.stringify(sc.lines[lineIdx]));
+  if (copy.type === "hp") copy.eventId = `${sc.id}_hp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   sc.lines.splice(lineIdx + 1, 0, copy);
   renderEditorScenes();
   scheduleEditorDraftSave();
@@ -10355,7 +10699,9 @@ function addSceneLine(sceneIdx, type = "narration", insertAfterIndex = -1) {
   if (!Array.isArray(sc.lines)) sc.lines = [];
   const firstStatKey = (getStatItems()[0] && getStatItems()[0].key) || "str";
   let newLine;
-  if (type === "choice") {
+  if (type === "hp") {
+    newLine = { type: "hp", text: "HPが回復した。", hpChange: 10, image: "" };
+  } else if (type === "choice") {
     newLine = {
       type: "choice",
       prompt: "どちらを選びますか？",
@@ -10414,7 +10760,11 @@ function removeSceneLine(sceneIdx, lineIdx) {
 function changeLineType(sceneIdx, lineIdx, newType) {
   const ln = currentScenario.scenes[sceneIdx].lines[lineIdx];
   if (!ln) return;
-  ln.type = newType === "npc" ? "npc" : "narration";
+  ln.type = ["npc", "hp"].includes(newType) ? newType : "narration";
+  if (ln.type === "hp") {
+    ln.text = ln.text || "HPが変動した。";
+    ln.hpChange = Number.isFinite(Number(ln.hpChange)) ? Number(ln.hpChange) : 0;
+  }
   if (ln.type === "npc") {
     const firstNpc = (currentScenario.npcs && currentScenario.npcs[0]) || null;
     ln.npcId = ln.npcId || (firstNpc ? firstNpc.id : "");
@@ -10427,7 +10777,8 @@ function changeLineType(sceneIdx, lineIdx, newType) {
 function updateLineField(sceneIdx, lineIdx, prop, val) {
   const ln = currentScenario.scenes[sceneIdx].lines[lineIdx];
   if (!ln) return;
-  ln[prop] = val;
+  if (prop === "hpChange") ln[prop] = parseInt(val, 10) || 0;
+  else ln[prop] = val;
   if (prop === "prompt") ln.text = val;
   if (prop === "npcId") {
     const npc = getNPCById(val);
@@ -10456,9 +10807,11 @@ function addLineChoice(sceneIdx, lineIdx) {
 function updateLineChoiceField(sceneIdx, lineIdx, choiceIdx, prop, val, shouldRerender = true) {
   const ln = currentScenario.scenes[sceneIdx].lines[lineIdx];
   if (!ln || !Array.isArray(ln.choices) || !ln.choices[choiceIdx]) return;
-  if (prop === "statMin") {
+  if (prop === "statMin" || prop === "hpChange") {
     ln.choices[choiceIdx][prop] = parseInt(val, 10) || 0;
-  } else if (prop === "useStatCheck" || prop === "useCustomCheck") {
+  } else if (prop === "randomSuccessRate") {
+    ln.choices[choiceIdx][prop] = clampNum(val, 0, 100, 50);
+  } else if (prop === "useStatCheck" || prop === "useCustomCheck" || prop === "useRandomCheck") {
     ln.choices[choiceIdx][prop] = !!val;
   } else {
     ln.choices[choiceIdx][prop] = val;
@@ -10517,9 +10870,11 @@ function addEditorChoice(sceneIdx) {
 function updateEditorChoice(sceneIdx, choiceIdx, prop, val, shouldRerender = true) {
   const sc = currentScenario.scenes[sceneIdx];
   if (!sc || !Array.isArray(sc.choices) || !sc.choices[choiceIdx]) return;
-  if (prop === "statMin") {
+  if (prop === "statMin" || prop === "hpChange") {
     sc.choices[choiceIdx][prop] = parseInt(val, 10) || 0;
-  } else if (prop === "useStatCheck" || prop === "useCustomCheck") {
+  } else if (prop === "randomSuccessRate") {
+    sc.choices[choiceIdx][prop] = clampNum(val, 0, 100, 50);
+  } else if (prop === "useStatCheck" || prop === "useCustomCheck" || prop === "useRandomCheck") {
     sc.choices[choiceIdx][prop] = !!val;
   } else {
     sc.choices[choiceIdx][prop] = val;
@@ -10736,6 +11091,10 @@ function collectScenarioFromForm() {
   if (creatableEl) currentScenario.charaPreset.creatableMemo = creatableEl.value;
   const maxTotEl = document.getElementById("ed-preset-max-total");
   if (maxTotEl) currentScenario.charaPreset.maxStatTotal = clampNum(maxTotEl.value, 1, 999, 15);
+  const initialHPEl = document.getElementById("ed-preset-initial-hp");
+  const maxHPEl = document.getElementById("ed-preset-max-hp");
+  if (initialHPEl) currentScenario.charaPreset.initialHP = clampNum(initialHPEl.value, 0, 999999, 100);
+  if (maxHPEl) currentScenario.charaPreset.maxHP = clampNum(maxHPEl.value, 0, 999999, 100);
   return normalizeScenario(currentScenario);
 }
 
