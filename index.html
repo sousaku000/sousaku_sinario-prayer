@@ -9990,9 +9990,10 @@ function buildChoiceEditorRowHTML(sceneIdx, choiceIdx, ch, isInline, lineIdx) {
   const defForField = getCustomFieldDefByLabel(ch.customFieldLabel);
   const candidates = parseChoiceCandidates((defForField && defForField.options) || []);
 
+  // テキスト入力中は編集画面全体を再描画せず、入力フォーカスを維持する。
   const updLabel = isInline
-    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'label', this.value)`
-    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'label', this.value)`;
+    ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'label', this.value, false)`
+    : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'label', this.value, false)`;
   const updNext = isInline
     ? `updateLineChoiceField(${sceneIdx}, ${lineIdx}, ${choiceIdx}, 'nextScene', this.value)`
     : `updateEditorChoice(${sceneIdx}, ${choiceIdx}, 'nextScene', this.value)`;
