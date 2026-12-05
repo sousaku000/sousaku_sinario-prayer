@@ -530,7 +530,7 @@
     margin-top: 2px;
   }
 
-  /* 章ごとの「開始する」バー */
+  /* ストーリー見返しボタン */
   .chapter-start-bar {
     display: flex;
     flex-wrap: wrap;
@@ -789,6 +789,43 @@
     padding: 10px 20px;
     font-size: 0.95rem;
     border-radius: 9px;
+  }
+
+
+  /* プレイ画面左側のログスライドパネル */
+  .play-log-drawer {
+    position: fixed; z-index: 10030; left: 0; top: 16%; width: min(390px, 92vw);
+    max-height: 72vh; display: flex; align-items: flex-start;
+    transform: translateX(calc(-100% + 42px)); transition: transform .22s ease;
+    filter: drop-shadow(0 5px 18px rgba(0,0,0,.24));
+  }
+  .play-log-drawer.is-open { transform: translateX(0); }
+  .play-log-tab {
+    order: 2; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl;
+    min-height:100px; padding:12px 9px; border:1px solid var(--gold); border-left:0;
+    border-radius:0 10px 10px 0; background:var(--panel); color:var(--text);
+    font-weight:700; cursor:pointer; flex:0 0 42px;
+  }
+  .play-log-panel {
+    order:1; width:calc(100% - 42px); max-height:72vh; overflow-y:auto;
+    padding:12px; border:1px solid var(--gold); border-radius:0 10px 10px 0;
+    background:var(--panel); box-sizing:border-box;
+  }
+  .play-log-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+  .play-log-section { border:1px solid var(--border); border-radius:9px; padding:9px; margin-top:9px; background:var(--bg); }
+  .play-log-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .play-log-section-body { margin-top:8px; }
+  .play-log-text { white-space:pre-wrap; overflow-wrap:anywhere; max-height:34vh; overflow-y:auto; font-size:.84rem; line-height:1.65; margin:0; }
+  .play-log-drawer .player-action-box { margin-top:0; padding:0; border:0; background:transparent; }
+  .play-log-drawer .player-action-box > p { font-size:.78rem; }
+  .play-log-drawer .player-action-box textarea { width:100%; box-sizing:border-box; }
+  .play-log-drawer .action-log-history { max-height:22vh; overflow-y:auto; }
+  .play-log-drawer #ending-box { display:block !important; margin-top:0 !important; }
+  .play-log-drawer #ending-box h3 { font-size:.88rem; margin:0 0 8px; }
+  @media (max-width:600px) {
+    .play-log-drawer { top:13%; width:min(94vw,390px); max-height:76vh; }
+    .play-log-panel { max-height:76vh; }
+    .play-log-text { max-height:30vh; }
   }
 
   /* 探索者の行動記入＆ログボックス */
@@ -2208,6 +2245,51 @@
             </div>
           </div>
 
+          <aside id="play-log-drawer" class="play-log-drawer" aria-label="プレイ記録パネル">
+            <section class="play-log-panel">
+              <div class="play-log-heading">
+                <strong style="color:var(--gold);">冒険の記録</strong>
+                <button type="button" class="btn btn-sub" style="padding:4px 8px;font-size:.74rem;" onclick="togglePlayLogDrawer()">閉じる</button>
+              </div>
+              <section class="play-log-section">
+                <div class="play-log-section-heading"><strong>ストーリー文章ログ</strong><button type="button" class="btn btn-sub" style="padding:3px 7px;font-size:.72rem;" onclick="togglePlayLogSection('story')" id="play-log-toggle-story">非表示にする</button></div>
+                <div class="play-log-section-body" id="play-log-body-story"><pre id="story-text-log" class="play-log-text">まだストーリーの記録はありません。</pre></div>
+              </section>
+              <section class="play-log-section">
+                <div class="play-log-section-heading"><strong>このシーンでの自分の行動・セリフを記入（ログ化）</strong><button type="button" class="btn btn-sub" style="padding:3px 7px;font-size:.72rem;" onclick="togglePlayLogSection('action')" id="play-log-toggle-action">非表示にする</button></div>
+                <div class="play-log-section-body" id="play-log-body-action">
+                  <div class="player-action-box">
+                    <div class="player-action-header"><span class="save-status-msg" id="action-log-save-status"></span></div>
+                    <p class="hint" style="margin:0 0 6px;">このシーンでの自分の行動やセリフを自由に記入して保存できます。</p>
+                    <textarea id="scene-player-action-input" style="min-height:66px;" placeholder="例：「ここは俺が前に出る。気をつけろ」と声をかけた。" oninput="autoSaveCurrentSceneAction(this.value)"></textarea>
+                    <div class="tag-attach-toolbar">
+                      <label style="margin:0;display:inline-flex;align-items:center;gap:6px;color:var(--text);cursor:pointer;">
+                        <input type="checkbox" id="spoiler-chapter-tag-toggle" checked onchange="onSpoilerTagToggleChange()" style="width:auto;margin:0;">
+                        <span>章ネタバレ防止タグを付ける（現在地・章を自動付与）</span>
+                      </label>
+                      <div class="tag-preview-line" id="story-log-tag-preview">付与タグ：なし</div>
+                    </div>
+                    <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center;">
+                      <button type="button" class="btn" style="padding:6px 10px;font-size:.78rem;" onclick="saveCurrentSceneActionManual()">行動をログに記録</button>
+                      <button type="button" class="btn btn-plaza" style="padding:6px 9px;font-size:.74rem;" onclick="copyFormattedActionLogs()">ログをコピー</button>
+                    </div>
+                    <div class="action-log-history"><strong style="font-size:.8rem;color:var(--subtext);">記録済みの自分の行動ログ一覧</strong><div id="player-action-log-list"></div></div>
+                  </div>
+                </div>
+              </section>
+              <section class="play-log-section">
+                <div class="play-log-section-heading"><strong>冒険の記録（Xシェア用ログ・タグ自動付与）</strong><button type="button" class="btn btn-sub" style="padding:3px 7px;font-size:.72rem;" onclick="togglePlayLogSection('adventure')" id="play-log-toggle-adventure">非表示にする</button></div>
+                <div class="play-log-section-body" id="play-log-body-adventure">
+                  <div id="ending-box" style="display:block;margin-top:0;">
+                    <div class="result-log" id="result-log-text">結末に到達すると、冒険の記録がここに表示されます。</div>
+                    <button type="button" class="btn btn-block" style="margin-top:8px;" onclick="copyResultLog()">ログをコピーする</button>
+                  </div>
+                </div>
+              </section>
+            </section>
+            <button type="button" class="play-log-tab" aria-label="冒険の記録を開く" onclick="togglePlayLogDrawer()">記録</button>
+          </aside>
+
           <!-- サブタブ0：シナリオ詳細 -->
           <div id="panel-detail" class="play-panel">
             <div class="dialogue-box" style="min-height:auto;">
@@ -2233,7 +2315,7 @@
 
           <!-- サブタブ1：メインストーリー -->
           <div id="panel-story" class="play-panel active">
-            <!-- 章ごとの「開始する」ボタン一覧 -->
+            <!-- ストーリー見返しボタン -->
             <div id="chapter-start-bar" class="chapter-start-bar"></div>
 
             <div class="dialogue-box" id="stage-dialogue-box">
@@ -2249,7 +2331,6 @@
                 <div class="dialogue-controls-row">
                   <span class="hint" id="line-progress-label"></span>
                   <div class="dialogue-nav-btns">
-                    <button type="button" class="btn btn-sub nav-step-btn" id="prev-line-btn" onclick="prevStoryLine()">← もどる</button>
                     <button type="button" class="btn nav-step-btn" id="next-line-btn" onclick="nextStoryLine()">すすむ →</button>
                   </div>
                 </div>
@@ -2259,60 +2340,6 @@
             <!-- 選択肢エリア -->
             <div class="choices-area" id="stage-choices"></div>
 
-            <!-- 探索者の行動・セリフ記入＆ログ化エリア -->
-            <div class="player-action-box">
-              <div class="player-action-header">
-                <strong style="font-size:0.9rem; color:var(--accent);">このシーンでの自分の行動・セリフを記入（ログ化）</strong>
-                <span class="save-status-msg" id="action-log-save-status"></span>
-              </div>
-              <p class="hint" style="margin:0 0 6px;">メインストーリーでは探索者のセリフは自動表示されません。自分のキャラがどう動き、何を言ったかを自由に記入してログに残せます。</p>
-              <textarea id="scene-player-action-input" style="min-height:66px;" placeholder="例：「ここは俺が前に出る。気をつけろ」と声をかけ、石扉の紋章に手を伸ばした。" oninput="autoSaveCurrentSceneAction(this.value)"></textarea>
-
-              <div class="tag-attach-toolbar">
-                <label style="margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
-                  <input type="checkbox" id="spoiler-chapter-tag-toggle" checked onchange="onSpoilerTagToggleChange()" style="width:auto; margin:0;">
-                  <span>章ネタバレ防止タグを付ける（現在地・章を自動付与）</span>
-                </label>
-                <div class="tag-preview-line" id="story-log-tag-preview">付与タグ：なし</div>
-              </div>
-
-              <div class="row" style="margin-top:8px; justify-content:space-between; align-items:center;">
-                <button type="button" class="btn" style="padding:6px 14px; font-size:0.82rem;" onclick="saveCurrentSceneActionManual()">行動をログに記録</button>
-                <button type="button" class="btn btn-plaza" style="padding:6px 12px; font-size:0.8rem;" onclick="copyFormattedActionLogs()">整形してログをコピー（タグ付）</button>
-              </div>
-
-              <div class="action-log-history">
-                <strong style="font-size:0.84rem; color:var(--subtext);">記録済みの自分の行動ログ一覧</strong>
-                <div id="player-action-log-list"></div>
-              </div>
-            </div>
-
-            <!-- 振り返りエリア -->
-            <section id="review-section" class="review-section-box">
-              <strong style="font-size:0.96rem; color:var(--accent);">振り返り</strong>
-
-              <div class="log-block">
-                <div class="log-header">
-                  <h4>メインストーリー</h4>
-                  <button type="button" class="copy-log-btn" onclick="copyLogById('main-story-log', this)">コピー</button>
-                </div>
-                <pre id="main-story-log" class="log-pre">完了したメインストーリーはまだありません。</pre>
-              </div>
-
-              <div class="log-block">
-                <div class="log-header">
-                  <h4>探索記録</h4>
-                  <button type="button" class="copy-log-btn" onclick="copyLogById('exploration-log', this)">コピー</button>
-                </div>
-                <pre id="exploration-log" class="log-pre"></pre>
-              </div>
-            </section>
-
-            <div id="ending-box" style="display:none; margin-top:16px;">
-              <h3>冒険の記録（Xシェア用ログ・タグ自動付与）</h3>
-              <div class="result-log" id="result-log-text"></div>
-              <button type="button" class="btn btn-block" onclick="copyResultLog()">ログをコピーする</button>
-            </div>
           </div>
 
           <!-- サブタブ2：マップ -->
@@ -3531,6 +3558,10 @@ const storyLineState = {
   hpZeroPending: false
 };
 const mainStoryLogs = [];
+let storyTextLogs = [];
+let isStoryReviewMode = false;
+let storyReviewIndex = 0;
+const playLogSectionCollapsed = { story: false, action: false, adventure: false };
 const completedChapterIds = new Set();
 let recommendedNextChapterId = null;
 
@@ -4815,6 +4846,7 @@ function createNewScenario() {
   playHistory = [];
   playerActionLogs = {};
   mainStoryLogs.length = 0;
+  storyTextLogs = [];
   completedChapterIds.clear();
   currentSceneId = currentScenario.startScene;
   activeEditorChapterId = currentScenario.chapters[0].id;
@@ -4888,8 +4920,8 @@ function switchPlaySubtab(subName) {
 
   if (subName === "detail") renderScenarioDetailTab();
   if (subName === "story") {
-    autoRouteTriggeredInCycle.clear();
-    renderScene();
+    if (isStoryReviewMode) renderStoryReviewEntry();
+    else { autoRouteTriggeredInCycle.clear(); renderScene(); }
   }
   if (subName === "map") renderMapTab();
   if (subName === "event") renderEventTab();
@@ -5089,8 +5121,11 @@ function confirmNewCharacterAndStart() {
   currentSceneId = currentScenario.startScene;
   playHistory = [];
   playerActionLogs = {};
+  isStoryReviewMode = false;
+  storyReviewIndex = 0;
   storyLineState.hpZeroPending = false;
   mainStoryLogs.length = 0;
+  storyTextLogs = [];
   completedChapterIds.clear();
   recommendedNextChapterId = null;
   autoRouteTriggeredInCycle.clear();
@@ -5130,6 +5165,7 @@ function saveStoryProgressForChara(charaId) {
     sceneId: currentSceneId,
     history: playHistory,
     actionLogs: playerActionLogs,
+    storyTextLogs,
     currentHP: Number.isFinite(Number(charaData.currentHP)) ? Number(charaData.currentHP) : getInitialHP(),
     hpAppliedEvents: Array.isArray(charaData.hpAppliedEvents) ? charaData.hpAppliedEvents : [],
     hpScenarioKey: String(charaData.hpScenarioKey || currentScenario.title || "default")
@@ -5141,6 +5177,7 @@ function loadStoryProgressForChara(charaId) {
     const raw = localStorage.getItem(getCharaProgressKey(charaId || charaData.id));
     if (!raw) {
       playerActionLogs = {};
+      storyTextLogs = [];
       return false;
     }
     const parsed = JSON.parse(raw);
@@ -5148,6 +5185,7 @@ function loadStoryProgressForChara(charaId) {
       currentSceneId = parsed.sceneId;
       playHistory = Array.isArray(parsed.history) ? parsed.history : [];
       playerActionLogs = (parsed.actionLogs && typeof parsed.actionLogs === "object") ? parsed.actionLogs : {};
+      storyTextLogs = Array.isArray(parsed.storyTextLogs) ? parsed.storyTextLogs : [];
       if (Number.isFinite(Number(parsed.currentHP))) charaData.currentHP = Math.max(0, Number(parsed.currentHP));
       if (Array.isArray(parsed.hpAppliedEvents)) charaData.hpAppliedEvents = parsed.hpAppliedEvents;
       charaData.hpScenarioKey = String((currentScenario && currentScenario.title) || "default");
@@ -5157,6 +5195,7 @@ function loadStoryProgressForChara(charaId) {
     }
   } catch (e) {}
   playerActionLogs = {};
+  storyTextLogs = [];
   return false;
 }
 
@@ -5982,7 +6021,8 @@ function exportPlayDataJSON() {
       progress: {
         sceneId: currentSceneId,
         history: playHistory,
-        actionLogs: playerActionLogs
+        actionLogs: playerActionLogs,
+        storyTextLogs
       }
     };
 
@@ -6058,6 +6098,7 @@ function importPlayDataJSON(event) {
         currentSceneId = data.progress.sceneId;
         playHistory = Array.isArray(data.progress.history) ? data.progress.history : [];
         playerActionLogs = (data.progress.actionLogs && typeof data.progress.actionLogs === "object") ? data.progress.actionLogs : {};
+        storyTextLogs = Array.isArray(data.progress.storyTextLogs) ? data.progress.storyTextLogs : [];
         autoRouteTriggeredInCycle.clear();
         storyLineState.sceneId = currentSceneId;
         storyLineState.lineIndex = 0;
@@ -6516,6 +6557,8 @@ function renderScenarioDetailTab() {
 
 // ==================== プレイ進行＆シーン突入時の役職自動ルート分岐 ====================
 function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
+  isStoryReviewMode = false;
+  storyReviewIndex = 0;
   currentScenario = normalizeScenario(scenarioObj);
   applyScenarioCharaPreset(currentScenario, preserveProgress);
   const nextStatScenarioKey = String(currentScenario.title || "default");
@@ -6531,6 +6574,7 @@ function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
 
   if (!preserveProgress) {
     mainStoryLogs.length = 0;
+  storyTextLogs = [];
     completedChapterIds.clear();
     recommendedNextChapterId = null;
   }
@@ -6618,36 +6662,104 @@ function startChapterById(chapterId) {
 function renderChapterStartBar(currentScene) {
   const bar = document.getElementById("chapter-start-bar");
   if (!bar) return;
-  const chapterList = getChapterListWithScenes();
-  if (chapterList.length === 0) {
-    bar.innerHTML = "";
-    return;
+  bar.innerHTML = `<button type="button" class="btn btn-sub" onclick="startStoryReviewMode()" ${storyTextLogs.length ? "" : "disabled"}>ストーリーを見返す</button>`;
+}
+
+function recordStoryTextLine(scene, line, lineIndex) {
+  if (!scene || !line || isStoryReviewMode) return;
+  const key = `${scene.id}::${lineIndex}`;
+  if (storyTextLogs.some(item => item.key === key)) return;
+  const chapter = getChapterById(scene.chapterId);
+  let speaker = "";
+  if (line.type === "npc") {
+    const npc = getNPCById(line.npcId);
+    speaker = npc ? npc.name : "NPC";
   }
+  const rawText = line.type === "choice" ? (line.prompt || line.text || "") : (line.text || "");
+  const text = String(rawText).trim();
+  if (!text) return;
+  storyTextLogs.push({
+    key, sceneId: scene.id, lineIndex, chapterTitle: chapter ? chapter.title : "章未設定",
+    location: String(scene.location || ""), speaker, text
+  });
+  renderStoryTextLog();
+}
 
-  const curChapId = currentScene ? currentScene.chapterId : null;
+function renderStoryTextLog() {
+  const el = document.getElementById("story-text-log");
+  if (!el) return;
+  el.textContent = storyTextLogs.length
+    ? storyTextLogs.map(item => `${item.chapterTitle || ""} / ${item.location || ""}${item.speaker ? `\n${item.speaker}` : ""}\n${item.text}`).join("\n\n")
+    : "まだストーリーの記録はありません。";
+  const bar = document.getElementById("chapter-start-bar");
+  if (bar && !isStoryReviewMode) renderChapterStartBar(null);
+}
 
-  bar.innerHTML = chapterList.map(ch => {
-    const isCompleted = completedChapterIds.has(ch.id);
-    const isRecommended = (recommendedNextChapterId === ch.id) || (!recommendedNextChapterId && ch.id === curChapId);
-    const blockClasses = ["chapter-block"];
-    if (isRecommended) blockClasses.push("is-next-chapter");
-    if (isCompleted) blockClasses.push("is-completed");
+function togglePlayLogDrawer() {
+  const drawer = document.getElementById("play-log-drawer");
+  if (drawer) drawer.classList.toggle("is-open");
+}
 
-    const btnClasses = ["start-chapter-btn"];
-    if (isRecommended) btnClasses.push("is-recommended");
+function togglePlayLogSection(name) {
+  if (!(name in playLogSectionCollapsed)) return;
+  playLogSectionCollapsed[name] = !playLogSectionCollapsed[name];
+  const body = document.getElementById(`play-log-body-${name}`);
+  const button = document.getElementById(`play-log-toggle-${name}`);
+  if (body) body.style.display = playLogSectionCollapsed[name] ? "none" : "block";
+  if (button) button.textContent = playLogSectionCollapsed[name] ? "表示する" : "非表示にする";
+}
 
-    const statusBadge = isCompleted
-      ? `<span style="font-size:0.72rem; color:var(--success); font-weight:bold;">✓ 完了</span>`
-      : (isRecommended ? `<span style="font-size:0.72rem; color:var(--accent); font-weight:bold;">次</span>` : "");
+function startStoryReviewMode() {
+  if (!storyTextLogs.length) { alert("まだ見返せるストーリーの記録がありません。"); return; }
+  isStoryReviewMode = true;
+  storyReviewIndex = 0;
+  const drawer = document.getElementById("play-log-drawer");
+  if (drawer) drawer.classList.remove("is-open");
+  renderStoryReviewEntry();
+}
 
-    return `
-      <div class="${blockClasses.join(" ")}">
-        <span><strong>${escapeHTML(ch.title)}</strong></span>
-        ${statusBadge}
-        <button type="button" class="${btnClasses.join(" ")}" onclick="startChapterById('${escapeAttr(ch.id)}')">開始する</button>
-      </div>
-    `;
-  }).join("");
+function renderStoryReviewEntry() {
+  if (!isStoryReviewMode || !storyTextLogs.length) return;
+  const entry = storyTextLogs[storyReviewIndex];
+  const chapterEl = document.getElementById("stage-chapter");
+  const locationEl = document.getElementById("stage-location");
+  const imageWrap = document.getElementById("stage-image-wrap");
+  const streamEl = document.getElementById("stage-chat-stream");
+  const progressEl = document.getElementById("line-progress-label");
+  const nextBtn = document.getElementById("next-line-btn");
+  const choicesEl = document.getElementById("stage-choices");
+  const bar = document.getElementById("chapter-start-bar");
+  const actionBody = document.getElementById("play-log-body-action");
+  const endingBox = document.getElementById("ending-box");
+  const reviewSection = document.getElementById("review-section");
+  if (chapterEl) chapterEl.textContent = entry.chapterTitle || "ストーリー";
+  if (locationEl) locationEl.textContent = entry.location || "";
+  if (imageWrap) imageWrap.style.display = "none";
+  if (streamEl) {
+    const content = entry.speaker
+      ? `<div class="chat-msg-row"><div class="chat-bubble-wrap"><div class="chat-speaker-meta">${escapeHTML(entry.speaker)}</div><div class="chat-bubble">${escapeHTML(formatText(entry.text))}</div></div></div>`
+      : buildNarrationDialogueHTML(escapeHTML(formatText(entry.text)));
+    streamEl.innerHTML = buildNovelStageHTML(null, content, null);
+  }
+  if (progressEl) progressEl.textContent = `見返し中：${storyReviewIndex + 1} / ${storyTextLogs.length}`;
+  if (nextBtn) { nextBtn.disabled = false; nextBtn.textContent = storyReviewIndex >= storyTextLogs.length - 1 ? "見返しを終了" : "次へ →"; }
+  if (choicesEl) choicesEl.innerHTML = "";
+  if (bar) bar.style.display = "none";
+  if (actionBody) actionBody.style.display = "none";
+  if (endingBox) endingBox.style.display = "none";
+  if (reviewSection) reviewSection.style.display = "none";
+}
+
+function exitStoryReviewMode() {
+  isStoryReviewMode = false;
+  storyReviewIndex = 0;
+  const bar = document.getElementById("chapter-start-bar");
+  const actionBody = document.getElementById("play-log-body-action");
+  if (bar) bar.style.display = "";
+  if (actionBody) actionBody.style.display = playLogSectionCollapsed.action ? "none" : "block";
+  const endingBox = document.getElementById("ending-box");
+  if (endingBox) endingBox.style.display = "block";
+  renderScene();
 }
 
 function recordMainStoryCompletion(sceneObj, endingTitleText = "") {
@@ -6794,6 +6906,7 @@ function buildNovelStageHTML(scene, contentHTML, activeLine) {
 }
 
 function renderScene() {
+  if (isStoryReviewMode) { renderStoryReviewEntry(); return; }
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
 
@@ -6870,20 +6983,17 @@ function renderScene() {
 
   const streamEl = document.getElementById("stage-chat-stream");
   const progEl = document.getElementById("line-progress-label");
-  const prevBtn = document.getElementById("prev-line-btn");
   const nextBtn = document.getElementById("next-line-btn");
   const choicesEl = document.getElementById("stage-choices");
   const endingBox = document.getElementById("ending-box");
 
   streamEl.innerHTML = "";
   choicesEl.innerHTML = "";
-  endingBox.style.display = "none";
 
   let activeInlineChoiceLine = null;
 
   if (totalLines === 0) {
     progEl.textContent = "本文なし";
-    prevBtn.disabled = true;
     nextBtn.disabled = true;
     streamEl.innerHTML = buildNarrationDialogueHTML("（このシーンにはまだ本文が設定されていません）");
   } else {
@@ -6892,7 +7002,6 @@ function renderScene() {
     const isLastLine = idx >= totalLines - 1;
 
     progEl.textContent = `表示中：${idx + 1} / ${totalLines} 行目`;
-    prevBtn.disabled = (idx <= 0 || !!storyLineState.hpZeroPending);
 
     if (ln.type === "stat") {
       const statEventKey = `${currentScenario.title || "default"}::${scene.id}::${ln.eventId || idx}`;
@@ -6919,8 +7028,7 @@ function renderScene() {
       }
       streamEl.innerHTML = buildNarrationDialogueHTML(`${escapeHTML(formatText(ln.text || "HPが変動した。"))}<div style="margin-top:8px;color:${Number(ln.hpChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}`);
       if (storyLineState.hpZeroPending) {
-        prevBtn.disabled = true;
-        nextBtn.disabled = false;
+            nextBtn.disabled = false;
         nextBtn.textContent = "HP0の分岐へ →";
       } else if (!isLastLine) {
         nextBtn.disabled = false;
@@ -6987,6 +7095,8 @@ function renderScene() {
     }
   }
 
+  if (totalLines > 0) recordStoryTextLine(scene, lines[storyLineState.lineIndex], storyLineState.lineIndex);
+
   // プレイ画面も編集プレビューと同じノベルゲーム用ステージ構造に統一する。
   if (totalLines > 0) {
     const activeLine = lines[storyLineState.lineIndex] || null;
@@ -7010,19 +7120,11 @@ function renderScene() {
 
   renderCurrentSceneActionInput(scene.id);
   renderPlayerActionLogList();
+  renderStoryTextLog();
   renderReviewSection();
   saveStoryProgressForChara(charaData.id);
 }
 
-function prevStoryLine() {
-  const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
-  if (!scene || !Array.isArray(scene.lines) || scene.lines.length === 0) return;
-  if (storyLineState.lineIndex > 0) {
-    storyLineState.lineIndex -= 1;
-    storyLineState.choicesRevealed = false;
-    renderScene();
-  }
-}
 
 function advanceAfterLineChoice(rawTarget, currentSceneObj) {
   if (isNextLineTarget(rawTarget)) {
@@ -7084,6 +7186,15 @@ function advanceAfterLineChoice(rawTarget, currentSceneObj) {
 }
 
 function nextStoryLine() {
+  if (isStoryReviewMode) {
+    if (storyReviewIndex < storyTextLogs.length - 1) {
+      storyReviewIndex += 1;
+      renderStoryReviewEntry();
+    } else {
+      exitStoryReviewMode();
+    }
+    return;
+  }
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
   const lines = Array.isArray(scene.lines) ? scene.lines : [];
@@ -7187,6 +7298,7 @@ function renderChoiceButtonsInto(container, choicesList, isInline) {
 
 // ==================== 選択肢判定（役職条件 → 能力判定の順） ====================
 function selectChoice(choiceIdx, isInline = false) {
+  if (isStoryReviewMode) return;
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
 
