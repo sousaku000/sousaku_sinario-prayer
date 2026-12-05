@@ -7018,8 +7018,11 @@ function renderScene() {
         else { nextBtn.disabled = false; nextBtn.textContent = scene.isEnding ? "結末を記録する →" : "次のシーンへ →"; }
       }
     } else if (ln.type === "hp") {
-      const hpEventKey = `${scene.id}::${ln.eventId || idx}`;
-      if (isHPEnabled() && !((charaData.hpAppliedEvents || []).includes(hpEventKey))) {
+      const legacyHpEventKey = `${scene.id}::${ln.eventId || idx}`;
+      const hpEventKey = `${currentScenario.title || "default"}::${legacyHpEventKey}`;
+      const appliedHpEvents = Array.isArray(charaData.hpAppliedEvents) ? charaData.hpAppliedEvents : [];
+      // 旧形式のキーも確認し、既存セーブで適用済みのHPイベントを再適用しない。
+      if (isHPEnabled() && !appliedHpEvents.includes(hpEventKey) && !appliedHpEvents.includes(legacyHpEventKey)) {
         applyHPChange(ln.hpChange, `シーン「${formatText(scene.location)}」HPイベント`, hpEventKey);
       }
       if (isHPEnabled() && Number(charaData.currentHP) <= 0 && scene.hpZeroSceneId) {
