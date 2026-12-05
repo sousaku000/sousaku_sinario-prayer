@@ -1982,8 +1982,8 @@
 
         <div class="home-action-row">
           <label class="btn btn-sub" style="margin:0; cursor:pointer;">
-            手元のシナリオファイル(JSON)を読み込む（進行維持）
-            <input type="file" accept=".json" style="display:none;" onchange="importScenarioJSON(event, true)">
+            シナリオファイル(JSON / ZIP)を読み込む（進行維持）
+            <input type="file" accept=".json,.zip,application/zip" style="display:none;" onchange="importScenarioJSON(event, true)">
           </label>
           <label class="btn btn-plaza" style="margin:0; cursor:pointer;">
             イベントを読み込み(JSON)
@@ -2043,8 +2043,8 @@
                 <input type="file" accept=".json" style="display:none;" onchange="importPlayDataJSON(event)">
               </label>
               <label class="btn btn-sub" style="margin:0; padding:6px 10px; font-size:0.78rem; cursor:pointer;">
-                シナリオ更新読込(JSON)
-                <input type="file" accept=".json" style="display:none;" onchange="importScenarioJSON(event, false)">
+                シナリオ更新読込(JSON / ZIP)
+                <input type="file" accept=".json,.zip,application/zip" style="display:none;" onchange="importScenarioJSON(event, false)">
               </label>
             </div>
           </div>
@@ -2159,6 +2159,13 @@
             <span>探索者：<strong id="hud-chara-name">アレン</strong>（一人称：<span id="hud-first-person">俺</span>）</span>
             <span id="hud-stats">筋力:5 / 知力:5 / 運:5</span>
             <span id="hud-hp" role="status" aria-live="polite" aria-label="現在のHP" style="display:none; color:var(--success); font-weight:bold; padding:3px 9px; border:1px solid currentColor; border-radius:999px;"></span>
+          </div>
+          <div class="now-status-bar" id="player-audio-controls" style="align-items:center;gap:12px;flex-wrap:wrap;">
+            <strong>音量設定</strong>
+            <label style="display:flex;align-items:center;gap:6px;margin:0;">BGM <input id="player-bgm-volume" type="range" min="0" max="100" value="70" style="width:100px;" oninput="updatePlayerAudioSetting('bgmVolume', this.value)"><span id="player-bgm-volume-label">70%</span></label>
+            <label style="display:flex;align-items:center;gap:5px;margin:0;"><input id="player-bgm-muted" type="checkbox" style="width:auto;margin:0;" onchange="updatePlayerAudioSetting('bgmMuted', this.checked)">BGMミュート</label>
+            <label style="display:flex;align-items:center;gap:6px;margin:0;">効果音 <input id="player-sfx-volume" type="range" min="0" max="100" value="80" style="width:100px;" oninput="updatePlayerAudioSetting('sfxVolume', this.value)"><span id="player-sfx-volume-label">80%</span></label>
+            <label style="display:flex;align-items:center;gap:5px;margin:0;"><input id="player-sfx-muted" type="checkbox" style="width:auto;margin:0;" onchange="updatePlayerAudioSetting('sfxMuted', this.checked)">効果音ミュート</label>
           </div>
 
           <!-- 現在地ステータス表示＆共有バー -->
@@ -2904,7 +2911,8 @@
 
         <div class="row" style="margin-top:10px;">
           <button type="button" class="btn col" onclick="applyEditorToPlay()">テストプレイする</button>
-          <button type="button" class="btn btn-sub col" onclick="exportScenarioJSON()">JSONファイルで書き出し</button>
+          <button type="button" class="btn col" onclick="exportScenarioZIP()">シナリオ＋音声をZIPで書き出し</button>
+          <button type="button" class="btn btn-sub col" onclick="exportScenarioJSON()">JSONのみ書き出し（音声なし）</button>
         </div>
       </fieldset>
     </div>
@@ -3495,6 +3503,9 @@ let charaData = {
   thirdPerson: "あいつ",
   profile: "好奇心旺盛な探索者。古い遺跡や未知の遺物に惹かれがち。",
   stats: { str: 5, int: 5, luk: 5 },
+  statsLocked: true,
+  statAppliedEvents: [],
+  statScenarioKey: "",
   currentHP: 100,
   hpAppliedEvents: [],
   hpScenarioKey: "",
@@ -3858,6 +3869,29 @@ function persistCurrentCharacterState() {
   upsertSavedCharacterSlot(charaData);
   persistCharaAndSlots();
   saveStoryProgressForChara(charaData.id);
+}
+
+function applyStatChange(statKey, rawDelta, sourceLabel, eventKey = "") {
+  if (!charaData) return { changed: false, before: 0, after: 0, delta: 0 };
+  const key = String(statKey || "");
+  const delta = Math.trunc(Number(rawDelta) || 0);
+  if (!key || !delta) return { changed: false, before: Number((charaData.stats || {})[key]) || 0, after: Number((charaData.stats || {})[key]) || 0, delta: 0 };
+  if (!charaData.stats || typeof charaData.stats !== "object") charaData.stats = {};
+  if (!Array.isArray(charaData.statAppliedEvents)) charaData.statAppliedEvents = [];
+  if (eventKey && charaData.statAppliedEvents.includes(eventKey)) {
+    const current = Number(charaData.stats[key]) || 0;
+    return { changed: false, before: current, after: current, delta: 0 };
+  }
+  const before = Number(charaData.stats[key] ?? getStatValue(charaData.stats, key, 0)) || 0;
+  charaData.stats[key] = before + delta;
+  if (eventKey) charaData.statAppliedEvents.push(eventKey);
+  const after = charaData.stats[key];
+  const statItem = getStatItems().find(it => it.key === key);
+  const label = statItem ? statItem.label : key;
+  playHistory.push(`${sourceLabel || "ステータス変動"}：[${label} ${delta > 0 ? "+" : ""}${delta}] ${before} → ${after}`);
+  updateHUD();
+  persistCurrentCharacterState();
+  return { changed: true, before, after, delta };
 }
 
 function applyHPChange(rawDelta, sourceLabel, eventKey = "") {
@@ -4307,6 +4341,9 @@ function normalizeScenario(raw) {
     s.id = String((s.id !== undefined && String(s.id).trim() !== "") ? s.id : ("#" + (idx + 1)));
     s.group = String(s.group || "");
     s.image = s.image || "";
+    s.bgmAssetId = String(s.bgmAssetId || "");
+    s.bgmFileName = String(s.bgmFileName || "");
+    s.bgmVolume = clampNum(s.bgmVolume, 0, 100, 70);
     s.chapterId = s.chapterId && copy.chapters.some(c => c.id === s.chapterId) ? s.chapterId : defaultChapId;
     s.roleRoutes = Array.isArray(s.roleRoutes) ? s.roleRoutes.map(normalizeRoleRouteRule) : [];
 
@@ -4329,6 +4366,9 @@ function normalizeScenario(raw) {
               type: "choice",
               prompt: String(ln.prompt || ""),
               text: String(ln.text || ""),
+              soundAssetId: String(ln.soundAssetId || ""),
+              soundFileName: String(ln.soundFileName || ""),
+              soundMime: String(ln.soundMime || ""),
               image: lineImg,
               choices: lineChoices
             };
@@ -4339,6 +4379,22 @@ function normalizeScenario(raw) {
               eventId: String(ln.eventId || `${s.id}_hp_${lineIdx}`),
               text: String(ln.text || "HPが変動した。"),
               hpChange: clampNum(ln.hpChange, -999999, 999999, 0),
+              soundAssetId: String(ln.soundAssetId || ""),
+              soundFileName: String(ln.soundFileName || ""),
+              soundMime: String(ln.soundMime || ""),
+              image: lineImg
+            };
+          }
+          if (ln.type === "stat") {
+            return {
+              type: "stat",
+              eventId: String(ln.eventId || `${s.id}_stat_${lineIdx}`),
+              text: String(ln.text || "ステータスが変動した。"),
+              statKey: String(ln.statKey || firstStatKey),
+              statChange: clampNum(ln.statChange, -999999, 999999, 0),
+              soundAssetId: String(ln.soundAssetId || ""),
+              soundFileName: String(ln.soundFileName || ""),
+              soundMime: String(ln.soundMime || ""),
               image: lineImg
             };
           }
@@ -4347,6 +4403,9 @@ function normalizeScenario(raw) {
             npcId: ln.npcId || (copy.npcs[0] && copy.npcs[0].id) || "",
             exprKey: ln.exprKey || "normal",
             text: String(ln.text || ""),
+            soundAssetId: String(ln.soundAssetId || ""),
+            soundFileName: String(ln.soundFileName || ""),
+            soundMime: String(ln.soundMime || ""),
             image: lineImg
           };
         });
@@ -4482,6 +4541,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   loadCharaFromStorage();
   loadEditorDraftIfAvailable();
+  loadPlayerAudioSettings();
   syncCharaForm();
   renderEditor();
   startScenario(currentScenario, false, true);
@@ -4834,6 +4894,9 @@ function confirmNewCharacterAndStart() {
     thirdPerson: document.getElementById("create-cfg-third").value.trim() || "あの人",
     profile: document.getElementById("create-cfg-profile").value || "",
     stats: statsVals,
+    statsLocked: true,
+    statAppliedEvents: [],
+    statScenarioKey: String(currentScenario.title || "default"),
     currentHP: getInitialHP(),
     hpAppliedEvents: [],
     hpScenarioKey: String(currentScenario.title || "default"),
@@ -4971,6 +5034,9 @@ function selectSavedCharacterAndContinue(idx) {
   const chosen = savedCharacters[idx];
   if (!chosen) return;
   charaData = JSON.parse(JSON.stringify(chosen));
+  if (charaData.statsLocked === undefined) charaData.statsLocked = true;
+  if (!Array.isArray(charaData.statAppliedEvents)) charaData.statAppliedEvents = [];
+  if (!charaData.statScenarioKey) charaData.statScenarioKey = String(currentScenario.title || "default");
   charaData.expressions = normalizeExpressions(charaData.expressions, charaData.images);
   persistCharaAndSlots();
   syncCharaForm();
@@ -5076,6 +5142,9 @@ function loadCharaFromStorage() {
         thirdPerson: parsed.thirdPerson !== undefined ? String(parsed.thirdPerson) : charaData.thirdPerson,
         profile: parsed.profile !== undefined ? String(parsed.profile) : charaData.profile,
         stats: { ...charaData.stats, ...(parsed.stats || {}) },
+        statsLocked: parsed.statsLocked !== false,
+        statAppliedEvents: Array.isArray(parsed.statAppliedEvents) ? [...parsed.statAppliedEvents] : [],
+        statScenarioKey: String(parsed.statScenarioKey || currentScenario.title || "default"),
         customValues: { ...charaData.customValues, ...(parsed.customValues || {}) },
         lockedCustomFields: (parsed.lockedCustomFields && typeof parsed.lockedCustomFields === "object") ? { ...parsed.lockedCustomFields } : {},
         fullbodyImage: parsed.fullbodyImage || charaData.fullbodyImage,
@@ -5091,7 +5160,7 @@ function loadCharaFromStorage() {
     if (savedSlotsRaw) {
       const parsedSlots = JSON.parse(savedSlotsRaw);
       if (Array.isArray(parsedSlots) && parsedSlots.length > 0) {
-        savedCharacters = parsedSlots;
+        savedCharacters = parsedSlots.map(c => ({ ...c, statsLocked: c.statsLocked !== false }));
       }
     }
     if (savedCharacters.length === 0) {
@@ -5125,7 +5194,8 @@ function applyScenarioCharaPreset(scenario, keepExistingValues = false) {
   const nextStats = { ...(charaData.stats || {}) };
   items.forEach(it => {
     if (keepExistingValues && it.key in nextStats && nextStats[it.key] !== undefined && nextStats[it.key] !== null) {
-      nextStats[it.key] = clampNum(nextStats[it.key], it.min, it.max, it.defaultValue);
+      const savedValue = Number(nextStats[it.key]);
+      nextStats[it.key] = Number.isFinite(savedValue) ? savedValue : it.defaultValue;
     } else {
       const baseVal = (preset.stats && it.key in preset.stats) ? preset.stats[it.key] : it.defaultValue;
       nextStats[it.key] = clampNum(baseVal, it.min, it.max, it.defaultValue);
@@ -5325,6 +5395,13 @@ function renderStatInputsInCharaForm() {
   const area = document.getElementById("stat-inputs-area");
   if (!area) return;
   const items = getStatItems();
+  if (charaData && charaData.statsLocked) {
+    area.innerHTML = items.map(it => {
+      const curVal = getStatValue(charaData.stats, it.key, it.defaultValue);
+      return `<div class="col"><label>${escapeHTML(it.label)}</label><div class="now-status-pill" style="display:inline-block;margin:4px 0;">${curVal}</div></div>`;
+    }).join("") + `<div class="hint" style="width:100%;color:var(--success);">初期ステータスはキャラクター登録時に確定しています。プレイ中のイベントによる変動は反映されます。</div>`;
+    return;
+  }
   area.innerHTML = items.map(it => {
     const curVal = clampNum(getStatValue(charaData.stats, it.key, it.defaultValue), it.min, it.max, it.defaultValue);
     return `
@@ -5337,6 +5414,7 @@ function renderStatInputsInCharaForm() {
 }
 
 function readCfgStatsFromDOM() {
+  if (charaData && charaData.statsLocked) return { ...(charaData.stats || {}) };
   const res = { ...(charaData.stats || {}) };
   getStatItems().forEach(it => {
     const inp = document.querySelector(`.cfg-stat-input[data-stat-key="${CSS.escape(it.key)}"]`);
@@ -5359,7 +5437,10 @@ function updateStatTotalIndicator() {
   const statusEl = document.getElementById("cfg-stat-total-status");
   if (capEl) capEl.textContent = `ステータス合計最大値：${maxTotal}`;
   if (statusEl) {
-    if (total > maxTotal) {
+    if (charaData && charaData.statsLocked) {
+      statusEl.style.color = "var(--subtext)";
+      statusEl.textContent = `現在の合計：${total}（プレイ中のイベント変動を含む）`;
+    } else if (total > maxTotal) {
       statusEl.style.color = "var(--danger)";
       statusEl.textContent = `現在の合計：${total} / 上限：${maxTotal}（※合計最大値を超えています）`;
     } else {
@@ -5613,7 +5694,7 @@ function syncCharaDataFromFormIfPresent() {
 
 function saveCharaSettings() {
   const statsVals = readCfgStatsFromDOM();
-  if (isStatsEnabled()) {
+  if (!charaData.statsLocked && isStatsEnabled()) {
     const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
     const total = getStatItems().reduce((sum, it) => sum + (statsVals[it.key] || 0), 0);
     if (total > maxTotal) {
@@ -5631,7 +5712,7 @@ function saveCharaSettings() {
   charaData.secondPerson = document.getElementById("cfg-second").value.trim() || "あなた";
   charaData.thirdPerson = document.getElementById("cfg-third").value.trim() || "あの人";
   charaData.profile = document.getElementById("cfg-profile").value;
-  charaData.stats = statsVals;
+  if (!charaData.statsLocked) charaData.stats = statsVals;
   charaData.exportProfile = collectExportProfileFromForm();
 
   upsertSavedCharacterSlot(charaData);
@@ -5750,6 +5831,7 @@ function importPlayDataJSON(event) {
       if (Array.isArray(data.savedCharacters) && data.savedCharacters.length > 0) {
         savedCharacters = data.savedCharacters.map(c => ({
           ...c,
+          statsLocked: c.statsLocked !== false,
           expressions: normalizeExpressions(c.expressions, c.images)
         }));
       }
@@ -5758,6 +5840,9 @@ function importPlayDataJSON(event) {
         charaData = {
           ...charaData,
           ...data.charaData,
+          statsLocked: data.charaData.statsLocked !== false,
+          statAppliedEvents: Array.isArray(data.charaData.statAppliedEvents) ? [...data.charaData.statAppliedEvents] : [],
+          statScenarioKey: String(data.charaData.statScenarioKey || currentScenario.title || "default"),
           stats: { ...charaData.stats, ...(data.charaData.stats || {}) },
           customValues: { ...charaData.customValues, ...(data.charaData.customValues || {}) },
           lockedCustomFields: (data.charaData.lockedCustomFields && typeof data.charaData.lockedCustomFields === "object") ? { ...data.charaData.lockedCustomFields } : {},
@@ -6274,6 +6359,11 @@ function renderScenarioDetailTab() {
 function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
   currentScenario = normalizeScenario(scenarioObj);
   applyScenarioCharaPreset(currentScenario, preserveProgress);
+  const nextStatScenarioKey = String(currentScenario.title || "default");
+  if (!Array.isArray(charaData.statAppliedEvents) || charaData.statScenarioKey !== nextStatScenarioKey || !preserveProgress) {
+    charaData.statAppliedEvents = [];
+    charaData.statScenarioKey = nextStatScenarioKey;
+  }
 
   guestAssignedSpotMap.clear();
   npcAssignedSpotMap.clear();
@@ -6537,6 +6627,7 @@ function buildNovelStageHTML(scene, contentHTML) {
 function renderScene() {
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
+  playSceneBGM(scene);
 
   // シーン突入時の役職自動ルート分岐（無限ループ防止つき）
   const cycleKey = `${currentSceneId}::${getCustomFieldValue("役職", charaData)}`;
@@ -6631,11 +6722,26 @@ function renderScene() {
     const idx = storyLineState.lineIndex;
     const ln = lines[idx];
     const isLastLine = idx >= totalLines - 1;
+    if (ln && ln.soundAssetId) playSoundEffect(ln.soundAssetId);
 
     progEl.textContent = `表示中：${idx + 1} / ${totalLines} 行目`;
     prevBtn.disabled = (idx <= 0 || !!storyLineState.hpZeroPending);
 
-    if (ln.type === "hp") {
+    if (ln.type === "stat") {
+      const statEventKey = `${currentScenario.title || "default"}::${scene.id}::${ln.eventId || idx}`;
+      if (!((charaData.statAppliedEvents || []).includes(statEventKey))) {
+        applyStatChange(ln.statKey, ln.statChange, `シーン「${formatText(scene.location)}」ステータスイベント`, statEventKey);
+      }
+      const statItem = getStatItems().find(it => it.key === ln.statKey);
+      const statLabel = statItem ? statItem.label : (ln.statKey || "ステータス");
+      streamEl.innerHTML = `<div class="narration-box">${escapeHTML(formatText(ln.text || "ステータスが変動した。"))}<div style="margin-top:8px;color:${Number(ln.statChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">${escapeHTML(statLabel)} ${Number(ln.statChange) > 0 ? "+" : ""}${Number(ln.statChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}</div>`;
+      if (!isLastLine) { nextBtn.disabled = false; nextBtn.textContent = "すすむ →"; }
+      else {
+        const hasTrailingChoices = !scene.isEnding && scene.hasChoices && Array.isArray(scene.choices) && scene.choices.length > 0;
+        if (hasTrailingChoices) { storyLineState.choicesRevealed = true; nextBtn.disabled = true; nextBtn.textContent = "選択肢から選択"; }
+        else { nextBtn.disabled = false; nextBtn.textContent = scene.isEnding ? "結末を記録する →" : "次のシーンへ →"; }
+      }
+    } else if (ln.type === "hp") {
       const hpEventKey = `${scene.id}::${ln.eventId || idx}`;
       if (isHPEnabled() && !((charaData.hpAppliedEvents || []).includes(hpEventKey))) {
         applyHPChange(ln.hpChange, `シーン「${formatText(scene.location)}」HPイベント`, hpEventKey);
@@ -9524,6 +9630,29 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
 
   const linesHtml = lines.map((ln, lIdx) => {
 
+    if (ln.type === "stat") {
+      const statOptions = getStatItems().map(it => `<option value="${escapeAttr(it.key)}" ${ln.statKey === it.key ? "selected" : ""}>${escapeHTML(it.label)}</option>`).join("");
+      return `
+        <div class="line-step-card" style="border-color:var(--accent);" draggable="true" ondragstart="onSceneLineDragStart(event, ${globalIdx}, ${lIdx})" ondragover="onSceneLineDragOver(event)" ondrop="onSceneLineDrop(event, ${globalIdx}, ${lIdx})" ondragend="onSceneLineDragEnd(event)">
+          <div class="row" style="justify-content:space-between;align-items:center;">
+            <strong style="color:var(--accent);font-size:0.82rem;">${lIdx + 1}行目：ステータス上昇・下降イベント</strong>
+            <div class="row">
+              <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:0.7rem;" onclick="moveSceneLine(${globalIdx}, ${lIdx}, -1)">↑</button>
+              <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:0.7rem;" onclick="moveSceneLine(${globalIdx}, ${lIdx}, 1)">↓</button>
+              <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:0.7rem;" onclick="duplicateSceneLine(${globalIdx}, ${lIdx})">複製</button>
+              <button type="button" class="btn btn-danger" style="padding:2px 7px;font-size:0.7rem;" onclick="removeSceneLine(${globalIdx}, ${lIdx})">削除</button>
+            </div>
+          </div>
+          <label style="margin-top:6px;">行の種類</label>
+          <select onchange="changeLineType(${globalIdx}, ${lIdx}, this.value)"><option value="stat" selected>ステータス上昇・下降</option><option value="hp">HP変動・回復</option><option value="narration">地文・ナレーション</option><option value="npc">NPCセリフ</option></select>
+          <label>表示メッセージ</label>
+          <input type="text" value="${escapeAttr(ln.text || "ステータスが変動した。")}" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value)">
+          <div class="row"><div class="col"><label>対象ステータス</label><select onchange="updateLineField(${globalIdx}, ${lIdx}, 'statKey', this.value)">${statOptions}</select></div><div class="col"><label>変動量（＋上昇／－下降）</label><input type="number" step="1" value="${Number(ln.statChange) || 0}" oninput="updateLineField(${globalIdx}, ${lIdx}, 'statChange', this.value)"></div></div>
+          <div class="hint">この行が表示された時に1回だけ反映されます。初期値ロックや合計最大値の制限には影響されません。</div>
+        </div>
+      `;
+    }
+
     if (ln.type === "hp") {
       return `
         <div class="line-step-card" style="border-color:var(--success);" draggable="true" ondragstart="onSceneLineDragStart(event, ${globalIdx}, ${lIdx})" ondragover="onSceneLineDragOver(event)" ondrop="onSceneLineDrop(event, ${globalIdx}, ${lIdx})" ondragend="onSceneLineDragEnd(event)">
@@ -9537,7 +9666,7 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
             </div>
           </div>
           <label style="margin-top:6px;">行の種類</label>
-          <select onchange="changeLineType(${globalIdx}, ${lIdx}, this.value)"><option value="hp" selected>HP変動・回復</option><option value="narration">地文・ナレーション</option><option value="npc">NPCセリフ</option></select>
+          <select onchange="changeLineType(${globalIdx}, ${lIdx}, this.value)"><option value="hp" selected>HP変動・回復</option><option value="stat">ステータス上昇・下降</option><option value="narration">地文・ナレーション</option><option value="npc">NPCセリフ</option></select>
           <label>表示メッセージ</label>
           <input type="text" value="${escapeAttr(ln.text || "HPが変動した。")}" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value)" placeholder="例：罠のダメージを受けた！">
           <label>HP変動量（減少はマイナス／回復はプラス）</label>
@@ -9603,6 +9732,7 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
               <option value="narration" ${ln.type === "narration" ? "selected" : ""}>地文・ナレーション</option>
               <option value="npc" ${ln.type === "npc" ? "selected" : ""}>NPCセリフ</option>
               <option value="hp" ${ln.type === "hp" ? "selected" : ""}>HP変動・回復</option>
+              <option value="stat" ${ln.type === "stat" ? "selected" : ""}>ステータス上昇・下降</option>
             </select>
           </div>
           ${ln.type === "npc" ? `
@@ -9707,6 +9837,7 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
             <button type="button" class="btn btn-sub" onclick="addSceneLineFromPalette(${globalIdx}, 'npc')">NPCセリフを追加</button>
             <button type="button" class="btn btn-sub" onclick="addSceneLineFromPalette(${globalIdx}, 'choice')">選択肢分岐を追加</button>
             ${isHPEnabled() ? `<button type="button" class="btn btn-sub" style="border-color:var(--success);color:var(--success);" onclick="addSceneLineFromPalette(${globalIdx}, 'hp')">HP変動・回復を追加</button>` : ""}
+            ${isStatsEnabled() ? `<button type="button" class="btn btn-sub" style="border-color:var(--accent);color:var(--accent);" onclick="addSceneLineFromPalette(${globalIdx}, 'stat')">ステータス上昇・下降を追加</button>` : ""}
           </div>
           <div class="scene-line-palette-hint">選択した行の直後、または末尾へ挿入します。追加後は自動保存されます。</div>
         </aside>
@@ -9829,6 +9960,7 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
   const ln = lines[lineIdx] || null;
   const isChoice = !!ln && ln.type === "choice";
   const isHPLine = !!ln && ln.type === "hp";
+  const isStatLine = !!ln && ln.type === "stat";
   const npc = ln && ln.type === "npc" ? getNPCById(ln.npcId) : null;
   const expr = npc ? getExprByKey(ln.exprKey || "normal", npc.expressions) : null;
   const characterImage = (expr && expr.img) || (npc && npc.fullbodyImage) || "";
@@ -9836,11 +9968,11 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
   const lineImage = ln ? getLineImageSrc(ln) : "";
   const stageImage = sceneImage;
   const dialogueText = !ln ? "（このシーンにはまだ行がありません）" :
-    isChoice ? (ln.prompt || ln.text || "選択肢") : (ln.type === "hp" ? `${ln.text || "HPが変動した。"}（HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}）` : (ln.text || "（テキスト未入力）"));
+    isChoice ? (ln.prompt || ln.text || "選択肢") : (ln.type === "hp" ? `${ln.text || "HPが変動した。"}（HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}）` : (ln.type === "stat" ? `${ln.text || "ステータスが変動した。"}（${Number(ln.statChange) > 0 ? "+" : ""}${Number(ln.statChange) || 0}）` : (ln.text || "（テキスト未入力）")));
   const choiceItems = isChoice && Array.isArray(ln.choices) ? ln.choices : [];
   const listHtml = lines.map((item, idx) => {
-    const type = item.type === "choice" ? "choice" : item.type === "npc" ? "npc" : item.type === "hp" ? "hp" : "narration";
-    const label = type === "choice" ? "選択肢分岐" : type === "npc" ? `NPC：${(getNPCById(item.npcId) || {}).name || "未設定"}` : type === "hp" ? "HP変動・回復" : "地文";
+    const type = item.type === "choice" ? "choice" : item.type === "npc" ? "npc" : item.type === "hp" ? "hp" : item.type === "stat" ? "stat" : "narration";
+    const label = type === "choice" ? "選択肢分岐" : type === "npc" ? `NPC：${(getNPCById(item.npcId) || {}).name || "未設定"}` : type === "hp" ? "HP変動・回復" : type === "stat" ? "ステータス変動" : "地文";
     const preview = String(type === "choice" ? (item.prompt || item.text || "") : (item.text || "")).replace(/\s+/g, " ").slice(0, 58);
     return `<button type="button" class="scene-visual-line-item line-type-${type} ${idx === lineIdx ? "active" : ""}" onclick="selectEditorVisualLine(${idx})"><strong>${idx + 1}. ${escapeHTML(label)}</strong><div class="hint">${escapeHTML(preview || "テキスト未入力")}</div></button>`;
   }).join("");
@@ -9875,7 +10007,11 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
       ${lineImage ? `<button type="button" class="btn btn-sub" onclick="clearLineImage(${globalIdx}, ${lineIdx})">行画像をクリア</button>` : ""}
     </div>
     ${lineImage ? `<img class="editor-scene-thumb" src="${escapeAttr(lineImage)}" alt="選択中の行画像">` : `<div class="hint">未設定。シーン背景が表示されます。</div>`}
-  ` : `<div class="hint">行が追加されると、行ごとの画像もここで設定できます。</div>`;
+    <div class="divider"></div>
+    <label>この行で再生する効果音（MP3 / WAV / OGG）</label>
+    <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" style="font-size:0.72rem;max-width:240px;" onchange="uploadLineSound(event, ${globalIdx}, ${lineIdx})">
+    ${ln.soundFileName ? `<div class="hint">設定中：${escapeHTML(ln.soundFileName)} <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:.7rem;" onclick="clearLineSound(${globalIdx}, ${lineIdx})">効果音を削除</button></div>` : `<div class="hint">未設定</div>`}
+  ` : `<div class="hint">行が追加されると、行ごとの画像や効果音もここで設定できます。</div>`;
   return `
     <div class="scene-editor-block">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
@@ -9919,6 +10055,13 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
             ${sceneImage ? `<button type="button" class="btn btn-sub" onclick="clearSceneImage(${globalIdx})">背景をクリア</button>` : ""}
           </div>
           ${sceneImage ? `<img class="editor-scene-thumb" src="${escapeAttr(sceneImage)}" alt="シーン背景画像">` : `<div class="hint">背景画像は未設定です。</div>`}
+          <div class="divider"></div>
+          <strong>シーンBGM</strong>
+          <div class="hint">このシーンに入ると自動再生し、シーン移動時に切り替わります。</div>
+          <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" style="font-size:0.72rem;max-width:240px;" onchange="uploadSceneBGM(event, ${globalIdx})">
+          ${sc.bgmFileName ? `<div class="hint">設定中：${escapeHTML(sc.bgmFileName)} <button type="button" class="btn btn-sub" style="padding:2px 7px;font-size:.7rem;" onclick="clearSceneBGM(${globalIdx})">BGMを削除</button></div>` : `<div class="hint">未設定</div>`}
+          <label>BGM音量：<span class="scene-bgm-volume-label">${Number(sc.bgmVolume ?? 70)}%</span></label>
+          <input type="range" min="0" max="100" value="${Number(sc.bgmVolume ?? 70)}" oninput="updateSceneBGMVolume(${globalIdx}, this.value)">
           <div class="divider"></div>
           <strong>シーン内の行</strong>
           ${lines.length ? `<div class="scene-visual-line-list">${listHtml}</div>` : `<div class="hint">行はまだありません。リスト編集に戻ってテキストや分岐を追加してください。</div>`}
@@ -10561,7 +10704,7 @@ function duplicateSceneLine(sceneIdx, lineIdx) {
   const sc = currentScenario.scenes[sceneIdx];
   if (!sc || !Array.isArray(sc.lines) || !sc.lines[lineIdx]) return;
   const copy = JSON.parse(JSON.stringify(sc.lines[lineIdx]));
-  if (copy.type === "hp") copy.eventId = `${sc.id}_hp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  if (copy.type === "hp" || copy.type === "stat") copy.eventId = `${sc.id}_${copy.type}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   sc.lines.splice(lineIdx + 1, 0, copy);
   renderEditorScenes();
   scheduleEditorDraftSave();
@@ -10575,6 +10718,8 @@ function addSceneLine(sceneIdx, type = "narration", insertAfterIndex = -1) {
   let newLine;
   if (type === "hp") {
     newLine = { type: "hp", text: "HPが回復した。", hpChange: 10, image: "" };
+  } else if (type === "stat") {
+    newLine = { type: "stat", eventId: `${sc.id}_stat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: "ステータスが上昇した。", statKey: firstStatKey, statChange: 1, image: "" };
   } else if (type === "choice") {
     newLine = {
       type: "choice",
@@ -10634,7 +10779,14 @@ function removeSceneLine(sceneIdx, lineIdx) {
 function changeLineType(sceneIdx, lineIdx, newType) {
   const ln = currentScenario.scenes[sceneIdx].lines[lineIdx];
   if (!ln) return;
-  ln.type = ["npc", "hp"].includes(newType) ? newType : "narration";
+  ln.type = ["npc", "hp", "stat"].includes(newType) ? newType : "narration";
+  if (ln.type === "stat") {
+    const firstStat = getStatItems()[0];
+    ln.eventId = ln.eventId || `${currentScenario.scenes[sceneIdx].id}_stat_${Date.now()}`;
+    ln.text = ln.text || "ステータスが変動した。";
+    ln.statKey = ln.statKey || (firstStat ? firstStat.key : "str");
+    ln.statChange = Number.isFinite(Number(ln.statChange)) ? Number(ln.statChange) : 0;
+  }
   if (ln.type === "hp") {
     ln.text = ln.text || "HPが変動した。";
     ln.hpChange = Number.isFinite(Number(ln.hpChange)) ? Number(ln.hpChange) : 0;
@@ -10651,7 +10803,7 @@ function changeLineType(sceneIdx, lineIdx, newType) {
 function updateLineField(sceneIdx, lineIdx, prop, val) {
   const ln = currentScenario.scenes[sceneIdx].lines[lineIdx];
   if (!ln) return;
-  if (prop === "hpChange") ln[prop] = parseInt(val, 10) || 0;
+  if (prop === "hpChange" || prop === "statChange") ln[prop] = parseInt(val, 10) || 0;
   else ln[prop] = val;
   if (prop === "prompt") ln.text = val;
   if (prop === "npcId") {
@@ -11009,6 +11161,10 @@ function exportScenarioJSON() {
 function importScenarioJSON(event, preserveProgress = true) {
   const file = event.target.files[0];
   if (!file) return;
+  if (/\.zip$/i.test(file.name) || file.type === "application/zip") {
+    importScenarioZIPFile(file, preserveProgress).finally(() => { event.target.value = ""; });
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
@@ -11039,6 +11195,400 @@ function importScenarioJSON(event, preserveProgress = true) {
   };
   reader.readAsText(file);
   event.target.value = "";
+}
+
+
+// ==================== シーンBGM・行効果音 ====================
+const AUDIO_DB_NAME = "scenario_audio_assets_v1";
+const AUDIO_DB_STORE = "assets";
+const audioMemoryFallback = new Map();
+let audioDbPromise = null;
+let currentBgmAudio = null;
+let currentBgmObjectURL = "";
+let currentBgmSceneKey = "";
+let pendingBgmRequest = null;
+let bgmRequestToken = 0;
+const playerAudioSettings = { bgmVolume: 70, sfxVolume: 80, bgmMuted: false, sfxMuted: false };
+
+function openAudioDB() {
+  if (audioDbPromise) return audioDbPromise;
+  audioDbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { resolve(null); return; }
+    const req = indexedDB.open(AUDIO_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(AUDIO_DB_STORE)) db.createObjectStore(AUDIO_DB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("音声保存領域を開けません"));
+  });
+  return audioDbPromise;
+}
+
+async function saveAudioAsset(assetId, blob) {
+  audioMemoryFallback.set(assetId, blob);
+  try {
+    const db = await openAudioDB();
+    if (!db) return false;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_DB_STORE, "readwrite");
+      tx.objectStore(AUDIO_DB_STORE).put(blob, assetId);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    return true;
+  } catch (err) {
+    console.warn("音声ファイルをIndexedDBに保存できませんでした", err);
+    return false;
+  }
+}
+
+async function getAudioAsset(assetId) {
+  if (!assetId) return null;
+  if (audioMemoryFallback.has(assetId)) return audioMemoryFallback.get(assetId);
+  try {
+    const db = await openAudioDB();
+    if (!db) return null;
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_DB_STORE, "readonly");
+      const req = tx.objectStore(AUDIO_DB_STORE).get(assetId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn("音声ファイルを読み込めませんでした", err);
+    return null;
+  }
+}
+
+async function deleteAudioAsset(assetId) {
+  if (!assetId) return;
+  audioMemoryFallback.delete(assetId);
+  try {
+    const db = await openAudioDB();
+    if (!db) return;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_DB_STORE, "readwrite");
+      tx.objectStore(AUDIO_DB_STORE).delete(assetId);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) { console.warn("音声ファイルの削除に失敗しました", err); }
+}
+
+function isSupportedAudioFile(file) {
+  const extOk = /\.(mp3|wav|ogg)$/i.test(file.name || "");
+  const mimeOk = /^(audio\/(mpeg|mp3|wav|x-wav|ogg|vorbis))$/i.test(file.type || "");
+  return extOk || mimeOk;
+}
+
+function makeAudioAssetId() {
+  return "audio_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+}
+
+async function uploadSceneBGM(event, sceneIdx) {
+  const file = event.target.files && event.target.files[0];
+  const scene = currentScenario.scenes[sceneIdx];
+  if (!file || !scene) return;
+  if (!isSupportedAudioFile(file)) { alert("MP3・WAV・OGG形式の音声ファイルを選択してください。"); event.target.value = ""; return; }
+  const id = makeAudioAssetId();
+  await saveAudioAsset(id, file);
+  if (scene.bgmAssetId) await deleteAudioAsset(scene.bgmAssetId);
+  scene.bgmAssetId = id;
+  scene.bgmFileName = file.name;
+  scene.bgmMime = file.type || "application/octet-stream";
+  renderEditorScenes();
+  scheduleEditorDraftSave();
+  if (scene.id === currentSceneId) { currentBgmSceneKey = ""; playSceneBGM(scene); }
+  event.target.value = "";
+}
+
+async function clearSceneBGM(sceneIdx) {
+  const scene = currentScenario.scenes[sceneIdx];
+  if (!scene) return;
+  const oldId = scene.bgmAssetId;
+  scene.bgmAssetId = ""; scene.bgmFileName = ""; scene.bgmMime = "";
+  if (oldId) await deleteAudioAsset(oldId);
+  if (scene.id === currentSceneId) { currentBgmSceneKey = ""; stopSceneBGM(); }
+  renderEditorScenes(); scheduleEditorDraftSave();
+}
+
+function updateSceneBGMVolume(sceneIdx, value) {
+  const scene = currentScenario.scenes[sceneIdx];
+  if (!scene) return;
+  scene.bgmVolume = Math.max(0, Math.min(100, Number(value) || 0));
+  const label = document.querySelector(".scene-bgm-volume-label");
+  if (label) label.textContent = scene.bgmVolume + "%";
+  if (scene.id === currentSceneId && currentBgmAudio) currentBgmAudio.volume = playerAudioSettings.bgmMuted ? 0 : (scene.bgmVolume / 100) * (playerAudioSettings.bgmVolume / 100);
+  scheduleEditorDraftSave();
+}
+
+async function uploadLineSound(event, sceneIdx, lineIdx) {
+  const file = event.target.files && event.target.files[0];
+  const line = currentScenario.scenes[sceneIdx]?.lines?.[lineIdx];
+  if (!file || !line) return;
+  if (!isSupportedAudioFile(file)) { alert("MP3・WAV・OGG形式の音声ファイルを選択してください。"); event.target.value = ""; return; }
+  const id = makeAudioAssetId();
+  await saveAudioAsset(id, file);
+  if (line.soundAssetId) await deleteAudioAsset(line.soundAssetId);
+  line.soundAssetId = id; line.soundFileName = file.name; line.soundMime = file.type || "application/octet-stream";
+  renderEditorScenes(); scheduleEditorDraftSave(); event.target.value = "";
+}
+
+async function clearLineSound(sceneIdx, lineIdx) {
+  const line = currentScenario.scenes[sceneIdx]?.lines?.[lineIdx];
+  if (!line) return;
+  const oldId = line.soundAssetId;
+  line.soundAssetId = ""; line.soundFileName = ""; line.soundMime = "";
+  if (oldId) await deleteAudioAsset(oldId);
+  renderEditorScenes(); scheduleEditorDraftSave();
+}
+
+function stopSceneBGM() {
+  bgmRequestToken++;
+  pendingBgmRequest = null;
+  if (currentBgmAudio) { currentBgmAudio.pause(); currentBgmAudio.src = ""; currentBgmAudio = null; }
+  if (currentBgmObjectURL) { URL.revokeObjectURL(currentBgmObjectURL); currentBgmObjectURL = ""; }
+  currentBgmSceneKey = "";
+}
+
+async function playSceneBGM(scene) {
+  const assetId = scene && scene.bgmAssetId ? scene.bgmAssetId : "";
+  const sceneKey = scene ? `${scene.id}::${assetId}` : "";
+  if (!assetId) { if (currentBgmAudio || currentBgmSceneKey) stopSceneBGM(); return; }
+  if (currentBgmSceneKey === sceneKey && currentBgmAudio) {
+    currentBgmAudio.volume = playerAudioSettings.bgmMuted ? 0 : (Number(scene.bgmVolume ?? 70) / 100) * (playerAudioSettings.bgmVolume / 100);
+    return;
+  }
+  stopSceneBGM();
+  currentBgmSceneKey = sceneKey;
+  const token = ++bgmRequestToken;
+  pendingBgmRequest = { scene, sceneKey };
+  const blob = await getAudioAsset(assetId);
+  if (token !== bgmRequestToken || !blob) return;
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  audio.loop = true;
+  audio.volume = playerAudioSettings.bgmMuted ? 0 : (Number(scene.bgmVolume ?? 70) / 100) * (playerAudioSettings.bgmVolume / 100);
+  currentBgmObjectURL = url;
+  currentBgmAudio = audio;
+  try {
+    await audio.play();
+    pendingBgmRequest = null;
+  } catch (err) {
+    // ブラウザの自動再生制限。最初のユーザー操作後に再試行する。
+    pendingBgmRequest = { scene, sceneKey };
+  }
+}
+
+function retryPendingBGM() {
+  if (!pendingBgmRequest) return;
+  if (currentBgmAudio) {
+    currentBgmAudio.play().then(() => { pendingBgmRequest = null; }).catch(() => {});
+    return;
+  }
+  const req = pendingBgmRequest;
+  if (req.scene && req.scene.id === currentSceneId) playSceneBGM(req.scene);
+}
+
+document.addEventListener("pointerdown", retryPendingBGM, { passive: true });
+document.addEventListener("keydown", retryPendingBGM);
+
+async function playSoundEffect(assetId) {
+  if (!assetId || playerAudioSettings.sfxMuted || playerAudioSettings.sfxVolume <= 0) return;
+  const blob = await getAudioAsset(assetId);
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  audio.volume = playerAudioSettings.sfxVolume / 100;
+  audio.onended = () => URL.revokeObjectURL(url);
+  audio.onerror = () => URL.revokeObjectURL(url);
+  try { await audio.play(); } catch (err) { URL.revokeObjectURL(url); }
+}
+
+function updatePlayerAudioSetting(key, value) {
+  if (key === "bgmMuted" || key === "sfxMuted") playerAudioSettings[key] = !!value;
+  else playerAudioSettings[key] = Math.max(0, Math.min(100, Number(value) || 0));
+  try { localStorage.setItem("scenario_player_audio_settings_v1", JSON.stringify(playerAudioSettings)); } catch (err) {}
+  syncPlayerAudioControls();
+  if (currentBgmAudio) {
+    const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
+    currentBgmAudio.volume = (!playerAudioSettings.bgmMuted && scene) ? (Number(scene.bgmVolume ?? 70) / 100) * (playerAudioSettings.bgmVolume / 100) : 0;
+  }
+}
+
+function syncPlayerAudioControls() {
+  const bgm = document.getElementById("player-bgm-volume");
+  const sfx = document.getElementById("player-sfx-volume");
+  const bgmMuted = document.getElementById("player-bgm-muted");
+  const sfxMuted = document.getElementById("player-sfx-muted");
+  if (bgm) bgm.value = playerAudioSettings.bgmVolume;
+  if (sfx) sfx.value = playerAudioSettings.sfxVolume;
+  if (bgmMuted) bgmMuted.checked = playerAudioSettings.bgmMuted;
+  if (sfxMuted) sfxMuted.checked = playerAudioSettings.sfxMuted;
+  const bl = document.getElementById("player-bgm-volume-label");
+  const sl = document.getElementById("player-sfx-volume-label");
+  if (bl) bl.textContent = playerAudioSettings.bgmVolume + "%";
+  if (sl) sl.textContent = playerAudioSettings.sfxVolume + "%";
+}
+
+function loadPlayerAudioSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("scenario_player_audio_settings_v1") || "{}");
+    Object.assign(playerAudioSettings, saved);
+  } catch (err) {}
+  syncPlayerAudioControls();
+}
+
+// ==================== ZIP（ストア方式・外部ライブラリ不使用） ====================
+const zipTextEncoder = new TextEncoder();
+function zipU16(v) { return [v & 255, (v >>> 8) & 255]; }
+function zipU32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+function zipCRC32(bytes) {
+  let crc = -1;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xEDB88320);
+  }
+  return (crc ^ -1) >>> 0;
+}
+function concatUint8(parts) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(size); let offset = 0;
+  parts.forEach(part => { out.set(part, offset); offset += part.length; });
+  return out;
+}
+function createStoredZip(entries) {
+  const localParts = [], centralParts = []; let offset = 0;
+  entries.forEach(entry => {
+    const name = zipTextEncoder.encode(entry.name);
+    const data = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes);
+    const crc = zipCRC32(data);
+    const local = new Uint8Array([
+      0x50,0x4b,0x03,0x04, 20,0, 0,8, 0,0, 0,0,0,0,
+      ...zipU32(crc), ...zipU32(data.length), ...zipU32(data.length),
+      ...zipU16(name.length), 0,0
+    ]);
+    localParts.push(local, name, data);
+    const central = new Uint8Array([
+      0x50,0x4b,0x01,0x02, 20,0, 20,0, 0,8, 0,0, 0,0, 0,0,
+      ...zipU32(crc), ...zipU32(data.length), ...zipU32(data.length),
+      ...zipU16(name.length), 0,0, 0,0, 0,0, 0,0, 0,0,0,0, ...zipU32(offset)
+    ]);
+    centralParts.push(central, name);
+    offset += local.length + name.length + data.length;
+  });
+  const centralData = concatUint8(centralParts);
+  const end = new Uint8Array([0x50,0x4b,0x05,0x06, 0,0, 0,0, ...zipU16(entries.length), ...zipU16(entries.length), ...zipU32(centralData.length), ...zipU32(offset), 0,0]);
+  return new Blob([concatUint8([...localParts, centralData, end])], { type: "application/zip" });
+}
+async function readStoredZip(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (bytes[i] === 0x50 && bytes[i+1] === 0x4b && bytes[i+2] === 0x05 && bytes[i+3] === 0x06) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("ZIPの終端情報が見つかりません。");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = view.getUint16(eocd + 10, true);
+  let cursor = view.getUint32(eocd + 16, true);
+  const result = {};
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error("ZIPの目録が不正です。");
+    const method = view.getUint16(cursor + 10, true);
+    const compSize = view.getUint32(cursor + 20, true);
+    const nameLen = view.getUint16(cursor + 28, true);
+    const extraLen = view.getUint16(cursor + 30, true);
+    const commentLen = view.getUint16(cursor + 32, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const name = new TextDecoder().decode(bytes.slice(cursor + 46, cursor + 46 + nameLen));
+    const localNameLen = view.getUint16(localOffset + 26, true);
+    const localExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    let data = bytes.slice(dataStart, dataStart + compSize);
+    if (method === 8) {
+      if (typeof DecompressionStream === "undefined") throw new Error("このブラウザでは圧縮ZIPを解凍できません。アプリから書き出したZIPを使用してください。");
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else if (method !== 0) throw new Error("対応していないZIP圧縮方式です。");
+    result[name] = data;
+    cursor += 46 + nameLen + extraLen + commentLen;
+  }
+  return result;
+}
+
+async function exportScenarioZIP() {
+  try {
+    const built = collectScenarioFromForm();
+    saveEditorDraftNow();
+    const jsonScenario = includeImagesInExport ? JSON.parse(JSON.stringify(built)) : stripImagesFromScenario(built);
+    const manifest = [];
+    const entries = [];
+    const used = new Set();
+    (built.scenes || []).forEach((scene, sceneIndex) => {
+      if (scene.bgmAssetId) used.add(scene.bgmAssetId);
+      (scene.lines || []).forEach(line => { if (line.soundAssetId) used.add(line.soundAssetId); });
+    });
+    for (const id of used) {
+      const blob = await getAudioAsset(id);
+      if (!blob) continue;
+      let fileName = "audio.bin";
+      for (const scene of built.scenes || []) {
+        if (scene.bgmAssetId === id) fileName = scene.bgmFileName || fileName;
+        for (const line of scene.lines || []) if (line.soundAssetId === id) fileName = line.soundFileName || fileName;
+      }
+      const safeName = String(fileName).replace(/[\\/:*?"<>|]/g, "_");
+      const path = `audio/${id}_${safeName}`;
+      manifest.push({ id, path, name: fileName, type: blob.type || "application/octet-stream" });
+      entries.push({ name: path, bytes: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    jsonScenario.audioManifest = manifest;
+    const jsonBytes = zipTextEncoder.encode(JSON.stringify(jsonScenario, null, 2));
+    entries.unshift({ name: "scenario.json", bytes: jsonBytes });
+    const blob = createStoredZip(entries);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(built.title || "scenario").replace(/[\\/:*?"<>|]/g, "_")}_audio.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (manifest.length < used.size) alert("ZIPを書き出しました。一部の音声ファイルが保存領域から見つからなかったため、欠損分を除外しています。");
+  } catch (err) {
+    console.error(err);
+    alert("ZIPの書き出しに失敗しました。音声ファイルの容量や保存領域を確認してください。");
+  }
+}
+
+async function importScenarioZIPFile(file, preserveProgress = true) {
+  try {
+    const entries = await readStoredZip(file);
+    const jsonBytes = entries["scenario.json"] || entries[Object.keys(entries).find(k => /(^|\/)scenario\.json$/i.test(k))];
+    if (!jsonBytes) throw new Error("ZIP内にscenario.jsonが見つかりません。");
+    const data = JSON.parse(new TextDecoder().decode(jsonBytes));
+    if (!data.scenes || !Array.isArray(data.scenes)) throw new Error("シナリオJSON形式ではありません。");
+    const manifest = Array.isArray(data.audioManifest) ? data.audioManifest : [];
+    delete data.audioManifest;
+    for (const item of manifest) {
+      const bytes = entries[item.path];
+      if (!bytes) continue;
+      await saveAudioAsset(item.id, new Blob([bytes], { type: item.type || "application/octet-stream" }));
+    }
+    const normalized = normalizeScenario(data);
+    currentScenario = normalized;
+    activeEditorChapterId = currentScenario.chapters[0].id;
+    focusedEditorSceneIdx = null;
+    currentBgmSceneKey = "";
+    saveEditorDraftNow();
+    renderEditor();
+    const shouldJumpToPlay = !preserveProgress;
+    startScenario(normalized, shouldJumpToPlay, preserveProgress);
+    if (shouldJumpToPlay) { activePlayStage = "game"; switchTab("play"); }
+    alert(preserveProgress ? "シナリオZIPを読み込みました（音声ファイルも復元しました。進行状況は維持されています）。" : "シナリオZIPを読み込みました（音声ファイルも復元しました）。");
+  } catch (err) {
+    console.error(err);
+    alert("ZIPの読み込みに失敗しました。アプリから書き出したZIPか、scenario.jsonと音声ファイルが含まれているか確認してください。\n" + (err.message || ""));
+  }
 }
 
 // ==================== ユーティリティ ====================
