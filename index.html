@@ -5511,30 +5511,23 @@ function renderCustomFieldsInCharaForm() {
   const area = document.getElementById("cfg-custom-fields-area");
   if (!area) return;
 
-  const fields = (currentScenario.charaPreset && currentScenario.charaPreset.customFields) || [];
+  const fields = (currentScenario.charaPreset && Array.isArray(currentScenario.charaPreset.customFields))
+    ? currentScenario.charaPreset.customFields
+    : [];
+  // 既存キャラクターデータに残っている旧シナリオ由来の値は保持するが、
+  // キャラ設定画面には現在のシナリオで定義された項目だけを表示する。
   readCustomValuesFromDOM();
 
-  const knownLabels = new Set(fields.map(f => f.label));
-  const extraLabels = Object.keys(charaData.customValues || {}).filter(k => !knownLabels.has(k));
-
-  const combined = [
-    ...fields.map(f => ({
-      label: f.label,
+  const combined = fields
+    .filter(f => f && String(f.label || "").trim())
+    .map(f => ({
+      label: String(f.label).trim(),
       inputType: f.inputType || "text",
       options: f.options || [],
       defaultVal: f.defaultValue,
       hint: f.hint,
       randomAssign: !!f.randomAssign
-    })),
-    ...extraLabels.map(k => ({
-      label: k,
-      inputType: "text",
-      options: [],
-      defaultVal: charaData.customValues[k],
-      hint: "保存済みのカスタム項目",
-      randomAssign: false
-    }))
-  ];
+    }));
 
   if (combined.length === 0) {
     area.innerHTML = "";
