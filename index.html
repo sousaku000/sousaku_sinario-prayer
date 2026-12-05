@@ -2553,6 +2553,23 @@
         <div class="hint" id="cfg-stat-total-status" style="margin-top:4px;">現在の合計：15 / 上限：15</div>
       </div>
 
+      <div class="appearance-manager" style="border:1px solid var(--border);border-radius:12px;padding:12px;margin:12px 0;background:var(--panel);">
+        <h3 style="margin-top:0;">形態・衣装</h3>
+        <div class="row" style="align-items:flex-end;">
+          <div class="col" style="min-width:180px;">
+            <label style="margin-top:0;">編集中の形態・衣装</label>
+            <select id="cfg-appearance-select" onchange="switchCharacterAppearance(this.value)" style="width:100%;"></select>
+          </div>
+          <div class="col" style="min-width:180px;">
+            <label style="margin-top:0;">新しい形態・衣装名</label>
+            <input type="text" id="cfg-appearance-new-name" placeholder="例：第一進化、夏服">
+          </div>
+          <button type="button" class="btn btn-sub" onclick="addCharacterAppearance()">＋ 追加</button>
+          <button type="button" class="btn btn-danger" id="cfg-appearance-delete" onclick="deleteCharacterAppearance()">この形態を削除</button>
+        </div>
+        <p class="hint" style="margin-bottom:0;">画像・希望出現エリア・マップセリフは形態ごとに保存されます。ステータスやプロフィールなどは共通です。</p>
+      </div>
+
       <h3>全身画像（立ち絵・全身イラスト）</h3>
       <p class="hint">プレイ中の右余白パネルやスマホ表示に表示されます。</p>
       <div class="fullbody-box">
@@ -3510,6 +3527,9 @@ let charaData = {
   lockedCustomFields: {},
   fullbodyImage: makeFullbodySVG("アレン", "#6c8cff", "🗡️"),
   expressions: DEFAULT_EXPR_DEFS.map(d => ({ ...d })),
+  appearances: null,
+  activeAppearanceId: "appearance_normal",
+  mapAppearanceId: "appearance_normal",
   exportProfile: {
     desiredSpots: [],
     mapComments: [
@@ -4206,6 +4226,107 @@ function normalizeLockObj(raw) {
   };
 }
 
+function createAppearanceId() {
+  return "appearance_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+}
+
+function ensureCharacterAppearances(target) {
+  if (!target || typeof target !== "object") return;
+  if (!Array.isArray(target.appearances) || target.appearances.length === 0) {
+    const ep = target.exportProfile || {};
+    target.appearances = [{
+      id: "appearance_normal", name: "通常形態",
+      fullbodyImage: target.fullbodyImage || "",
+      expressions: normalizeExpressions(target.expressions, target.images),
+      desiredSpots: Array.isArray(ep.desiredSpots) ? [...ep.desiredSpots] : [],
+      mapComments: Array.isArray(ep.mapComments) ? JSON.parse(JSON.stringify(ep.mapComments)) : []
+    }];
+  }
+  if (!target.appearances.some(a => a.id === "appearance_normal")) {
+    target.appearances.unshift({ id: "appearance_normal", name: "通常形態", fullbodyImage: "", expressions: normalizeExpressions(null), desiredSpots: [], mapComments: [] });
+  }
+  target.appearances = target.appearances.map((a, i) => ({
+    id: String(a.id || (i === 0 ? "appearance_normal" : createAppearanceId())),
+    name: String(a.name || (i === 0 ? "通常形態" : `形態${i + 1}`)),
+    fullbodyImage: String(a.fullbodyImage || ""),
+    expressions: normalizeExpressions(a.expressions),
+    desiredSpots: Array.isArray(a.desiredSpots) ? a.desiredSpots.map(String) : [],
+    mapComments: Array.isArray(a.mapComments) ? a.mapComments.map(m => ({ spotName:String(m.spotName||""), exprKey:String(m.exprKey||"normal"), text:String(m.text||"") })).filter(m=>m.text) : []
+  }));
+  if (!target.appearances.some(a => a.id === target.activeAppearanceId)) target.activeAppearanceId = "appearance_normal";
+  if (!target.appearances.some(a => a.id === target.mapAppearanceId)) target.mapAppearanceId = "appearance_normal";
+}
+
+function getActiveCharacterAppearance(target = charaData) {
+  ensureCharacterAppearances(target);
+  return target.appearances.find(a => a.id === target.activeAppearanceId) || target.appearances[0];
+}
+
+function captureActiveAppearanceFromForm() {
+  if (!charaData) return;
+  ensureCharacterAppearances(charaData);
+  const a = getActiveCharacterAppearance();
+  a.fullbodyImage = charaData.fullbodyImage || "";
+  a.expressions = JSON.parse(JSON.stringify(charaData.expressions || DEFAULT_EXPR_DEFS));
+  a.desiredSpots = Array.from(document.querySelectorAll("#cfg-desired-spots-box input[type='checkbox']:checked")).map(x => x.value);
+  a.mapComments = readExportCommentRulesFromDOM();
+  charaData.exportProfile = { desiredSpots: [...a.desiredSpots], mapComments: JSON.parse(JSON.stringify(a.mapComments)) };
+}
+
+function applyCharacterAppearance(target, appearanceId) {
+  ensureCharacterAppearances(target);
+  const a = target.appearances.find(x => x.id === appearanceId) || target.appearances[0];
+  target.activeAppearanceId = a.id;
+  target.fullbodyImage = a.fullbodyImage || "";
+  target.expressions = JSON.parse(JSON.stringify(a.expressions || normalizeExpressions(null)));
+  target.exportProfile = { desiredSpots: [...(a.desiredSpots || [])], mapComments: JSON.parse(JSON.stringify(a.mapComments || [])) };
+}
+
+function renderCharacterAppearanceControls() {
+  const sel = document.getElementById("cfg-appearance-select");
+  if (!sel || !charaData) return;
+  ensureCharacterAppearances(charaData);
+  sel.innerHTML = charaData.appearances.map(a => `<option value="${escapeAttr(a.id)}" ${a.id === charaData.activeAppearanceId ? "selected" : ""}>${escapeHTML(a.name)}</option>`).join("");
+  const del = document.getElementById("cfg-appearance-delete");
+  if (del) del.disabled = charaData.activeAppearanceId === "appearance_normal";
+}
+
+function switchCharacterAppearance(id) {
+  captureActiveAppearanceFromForm();
+  applyCharacterAppearance(charaData, id);
+  renderCharacterAppearanceControls();
+  renderFullbodyPreview(); renderExpressionGrid(); renderExportProfileEditor();
+  updateTopbarAndRailVisibility();
+}
+
+function addCharacterAppearance() {
+  captureActiveAppearanceFromForm();
+  const inp = document.getElementById("cfg-appearance-new-name");
+  const name = inp ? inp.value.trim() : "";
+  if (!name) { alert("形態・衣装の名前を入力してください。"); return; }
+  ensureCharacterAppearances(charaData);
+  const a = { id:createAppearanceId(), name, fullbodyImage:"", expressions:normalizeExpressions(null), desiredSpots:[], mapComments:[] };
+  charaData.appearances.push(a);
+  applyCharacterAppearance(charaData, a.id);
+  if (inp) inp.value = "";
+  renderCharacterAppearanceControls(); renderFullbodyPreview(); renderExpressionGrid(); renderExportProfileEditor();
+}
+
+function deleteCharacterAppearance() {
+  ensureCharacterAppearances(charaData);
+  const id = charaData.activeAppearanceId;
+  if (id === "appearance_normal") return;
+  const a = getActiveCharacterAppearance();
+  if (!confirm(`「${a.name}」を削除しますか？`)) return;
+  charaData.appearances = charaData.appearances.filter(x => x.id !== id);
+  if (charaData.mapAppearanceId === id) charaData.mapAppearanceId = "appearance_normal";
+  applyCharacterAppearance(charaData, "appearance_normal");
+  savedCharacters.forEach(sc => {
+    if (sc.id === charaData.id) { sc.activeAppearanceId = "appearance_normal"; if (sc.mapAppearanceId === id) sc.mapAppearanceId = "appearance_normal"; sc.appearances = JSON.parse(JSON.stringify(charaData.appearances)); }
+  });
+  renderCharacterAppearanceControls(); renderFullbodyPreview(); renderExpressionGrid(); renderExportProfileEditor(); persistCharaAndSlots();
+}
+
 function normalizeExpressions(rawList, legacyImagesObj) {
   let list = [];
   if (Array.isArray(rawList) && rawList.length > 0) {
@@ -4633,6 +4754,8 @@ function switchTab(tabName) {
   if (tabName === "chara") {
     renderCustomFieldsInCharaForm();
     renderStatInputsInCharaForm();
+    ensureCharacterAppearances(charaData);
+    renderCharacterAppearanceControls();
     renderFullbodyPreview();
     renderExpressionGrid();
     renderExportProfileEditor();
@@ -4891,6 +5014,8 @@ function confirmNewCharacterAndStart() {
     }
   };
 
+  ensureCharacterAppearances(charaData);
+  applyCharacterAppearance(charaData, "appearance_normal");
   upsertSavedCharacterSlot(charaData);
   persistCharaAndSlots();
   syncCharaForm();
@@ -4970,6 +5095,7 @@ function loadStoryProgressForChara(charaId) {
 }
 
 function renderSavedCharacterSelectList() {
+  savedCharacters.forEach(sc => ensureCharacterAppearances(sc));
   const container = document.getElementById("saved-chara-list-container");
   if (!container) return;
   if (savedCharacters.length === 0) {
@@ -5002,8 +5128,11 @@ function renderSavedCharacterSelectList() {
           <span class="hint">（${escapeHTML(sc.gender || "不明")}・${escapeHTML(sc.age || "不明")}・一人称:${escapeHTML(sc.firstPerson || "私")}）</span>
           <div class="hint" style="margin-top:2px;">${escapeHTML(rolePart)}${escapeHTML(statPart)}進行：${escapeHTML(sceneLabel)}</div>
         </div>
-        <div class="row">
-          <button type="button" class="btn btn-success" style="padding:7px 12px; font-size:0.82rem;" onclick="selectSavedCharacterAndContinue(${idx})">このキャラで続きから</button>
+        <div class="row" style="align-items:center;">
+          <select id="saved-appearance-${idx}" aria-label="${escapeAttr(sc.name)}の形態" style="max-width:150px;">
+            ${(sc.appearances || []).map(a => `<option value="${escapeAttr(a.id)}" ${a.id === (sc.activeAppearanceId || "appearance_normal") ? "selected" : ""}>${escapeHTML(a.name)}</option>`).join("")}
+          </select>
+          <button type="button" class="btn btn-success" style="padding:7px 12px; font-size:0.82rem;" onclick="selectSavedCharacterAndContinue(${idx}, document.getElementById('saved-appearance-${idx}').value)">このキャラで続きから</button>
           ${savedCharacters.length > 1 ? `<button type="button" class="btn btn-danger" style="padding:7px 10px; font-size:0.78rem;" onclick="deleteSavedCharacterSlot(${idx})">削除</button>` : ""}
         </div>
       </div>
@@ -5011,10 +5140,13 @@ function renderSavedCharacterSelectList() {
   }).join("");
 }
 
-function selectSavedCharacterAndContinue(idx) {
+function selectSavedCharacterAndContinue(idx, appearanceId) {
   const chosen = savedCharacters[idx];
   if (!chosen) return;
   charaData = JSON.parse(JSON.stringify(chosen));
+  ensureCharacterAppearances(charaData);
+  applyCharacterAppearance(charaData, appearanceId || charaData.activeAppearanceId || "appearance_normal");
+  const slot = savedCharacters[idx]; if (slot) slot.activeAppearanceId = charaData.activeAppearanceId;
   if (charaData.statsLocked === undefined) charaData.statsLocked = true;
   if (!Array.isArray(charaData.statAppliedEvents)) charaData.statAppliedEvents = [];
   if (!charaData.statScenarioKey) charaData.statScenarioKey = String(currentScenario.title || "default");
@@ -5297,7 +5429,9 @@ function normalizeGuestCharacter(c) {
     mapComments: comments.length > 0 ? comments : [{ spotName: "", exprKey: "smile", text: "「ここにも探索の痕跡があるね。」" }],
     expressions: exprs,
     avatar: c.avatar || normalExprImg || DEFAULT_EXPR_DEFS[1].img,
-    fullbodyImage: c.fullbodyImage || ""
+    fullbodyImage: c.fullbodyImage || "",
+    appearances: Array.isArray(c.appearances) ? c.appearances.map(a => ({ id:String(a.id||createAppearanceId()), name:String(a.name||"形態"), fullbodyImage:String(a.fullbodyImage||""), expressions:normalizeExpressions(a.expressions), desiredSpots:Array.isArray(a.desiredSpots)?a.desiredSpots.map(String):[], mapComments:Array.isArray(a.mapComments)?a.mapComments:[] })) : null,
+    mapAppearanceId: String(c.mapAppearanceId || c.activeAppearanceId || "appearance_normal")
   };
 }
 
@@ -5636,6 +5770,8 @@ function syncCharaForm() {
 
   renderCustomFieldsInCharaForm();
   renderStatInputsInCharaForm();
+  ensureCharacterAppearances(charaData);
+  renderCharacterAppearanceControls();
   renderFullbodyPreview();
   renderExpressionGrid();
   renderExportProfileEditor();
@@ -5658,6 +5794,7 @@ function collectExportProfileFromForm() {
 
 function syncCharaDataFromFormIfPresent() {
   if (!document.getElementById("cfg-name")) return;
+  captureActiveAppearanceFromForm();
   readCustomValuesFromDOM();
   charaData.name = document.getElementById("cfg-name").value.trim() || charaData.name;
   charaData.gender = document.getElementById("cfg-gender").value || charaData.gender;
@@ -5674,6 +5811,7 @@ function syncCharaDataFromFormIfPresent() {
 }
 
 function saveCharaSettings() {
+  captureActiveAppearanceFromForm();
   const statsVals = readCfgStatsFromDOM();
   if (!charaData.statsLocked && isStatsEnabled()) {
     const maxTotal = (currentScenario.charaPreset && currentScenario.charaPreset.maxStatTotal) || 15;
@@ -5711,6 +5849,7 @@ function saveCharaSettings() {
 }
 
 function exportCharacterJSON() {
+  captureActiveAppearanceFromForm();
   readCustomValuesFromDOM();
   const exp = collectExportProfileFromForm();
   charaData.exportProfile = exp;
@@ -5735,6 +5874,9 @@ function exportCharacterJSON() {
     fullbodyImage: includeImagesInExport ? (charaData.fullbodyImage || "") : "",
     desiredSpots: exp.desiredSpots,
     mapComments: exp.mapComments,
+    appearances: JSON.parse(JSON.stringify(charaData.appearances || [] )).map(a => ({ ...a, fullbodyImage: includeImagesInExport ? a.fullbodyImage : "", expressions: (a.expressions || []).map(ex => ({...ex, img: includeImagesInExport ? ex.img : ""})) })),
+    activeAppearanceId: charaData.activeAppearanceId,
+    mapAppearanceId: charaData.mapAppearanceId || charaData.activeAppearanceId,
     stats: isStatsEnabled() ? readCfgStatsFromDOM() : null,
     expressions: charaData.expressions.map(e => ({
       key: e.key,
@@ -5814,7 +5956,7 @@ function importPlayDataJSON(event) {
           ...c,
           statsLocked: c.statsLocked !== false,
           expressions: normalizeExpressions(c.expressions, c.images)
-        }));
+        })).map(c => { ensureCharacterAppearances(c); return c; });
       }
 
       if (data.charaData) {
@@ -5827,8 +5969,11 @@ function importPlayDataJSON(event) {
           stats: { ...charaData.stats, ...(data.charaData.stats || {}) },
           customValues: { ...charaData.customValues, ...(data.charaData.customValues || {}) },
           lockedCustomFields: (data.charaData.lockedCustomFields && typeof data.charaData.lockedCustomFields === "object") ? { ...data.charaData.lockedCustomFields } : {},
-          expressions: normalizeExpressions(data.charaData.expressions, data.charaData.images)
+          expressions: normalizeExpressions(data.charaData.expressions, data.charaData.images),
+          appearances: data.charaData.appearances, activeAppearanceId: data.charaData.activeAppearanceId, mapAppearanceId: data.charaData.mapAppearanceId
         };
+        ensureCharacterAppearances(charaData);
+        applyCharacterAppearance(charaData, charaData.activeAppearanceId);
       } else if (savedCharacters.length > 0) {
         charaData = JSON.parse(JSON.stringify(savedCharacters[0]));
       }
@@ -5911,7 +6056,10 @@ function importOtherCharacterJSON(event) {
         mapComment: data.mapComment,
         expressions: data.expressions,
         images: data.images,
-        fullbodyImage: data.fullbodyImage || ""
+        fullbodyImage: data.fullbodyImage || "",
+        appearances: data.appearances,
+        activeAppearanceId: data.activeAppearanceId,
+        mapAppearanceId: data.mapAppearanceId
       });
       otherCharacters.push(entry);
       guestAssignedSpotMap.delete(entry.id);
@@ -5935,6 +6083,11 @@ function removeOtherCharacter(id) {
   renderRelationTab();
   renderMapTab();
   renderEventTab();
+}
+
+function setGuestMapAppearance(id, appearanceId) {
+  const g = otherCharacters.find(x => x.id === id); if (!g) return;
+  g.mapAppearanceId = appearanceId; guestAssignedSpotMap.delete(g.id); saveOtherCharactersToStorage(); renderMapTab();
 }
 
 function saveOtherCharacterEdit(id, statusElementId) {
@@ -6046,6 +6199,7 @@ function renderRelationTab() {
         ${buildGuestDetailBlockHTML(ch)}
 
         <div class="guest-edit-box">
+          ${ch.appearances && ch.appearances.length > 1 ? `<label>マップに表示する形態</label><select onchange="setGuestMapAppearance('${escapeAttr(ch.id)}', this.value)" style="width:100%;margin-bottom:8px;">${ch.appearances.map(a=>`<option value="${escapeAttr(a.id)}" ${a.id === ch.mapAppearanceId ? "selected" : ""}>${escapeHTML(a.name)}</option>`).join("")}</select>` : ""}
           <div class="row" style="align-items:flex-end;">
             <div class="col">
               <label style="margin-top:0;">自分との関係性</label>
@@ -7301,7 +7455,7 @@ function copyFormattedActionLogs() {
 }
 
 // ==================== マップ探索エリア＆他キャラ配置・セリフ抽選 ====================
-function getGuestAssignedSpotIndex(guest) {
+function getGuestAssignedSpotIndex(guest, desiredSpotsOverride) {
   const spots = currentScenario.mapSpots || [];
   if (spots.length === 0) return -1;
   if (guestAssignedSpotMap.has(guest.id)) {
@@ -7310,9 +7464,10 @@ function getGuestAssignedSpotIndex(guest) {
   }
 
   let candidateIndices = [];
-  if (Array.isArray(guest.desiredSpots) && guest.desiredSpots.length > 0) {
+  const desiredSpots = Array.isArray(desiredSpotsOverride) ? desiredSpotsOverride : guest.desiredSpots;
+  if (Array.isArray(desiredSpots) && desiredSpots.length > 0) {
     spots.forEach((sp, i) => {
-      if (guest.desiredSpots.includes(sp.name)) candidateIndices.push(i);
+      if (desiredSpots.includes(sp.name)) candidateIndices.push(i);
     });
     // 出現希望エリアが設定されている場合、該当エリアがなければ勝手に別エリアへ出さない。
     if (candidateIndices.length === 0) return -1;
@@ -7415,14 +7570,18 @@ function getEntitiesForMapSpot(spot, spotIdx) {
   });
 
   otherCharacters.forEach((guest) => {
-    const assignedIdx = getGuestAssignedSpotIndex(guest);
+    const selectedAppearance = (guest.appearances || []).find(a => a.id === guest.mapAppearanceId) || (guest.appearances || [])[0] || null;
+    const guestSpots = selectedAppearance ? selectedAppearance.desiredSpots : guest.desiredSpots;
+    const assignedIdx = getGuestAssignedSpotIndex(guest, guestSpots);
     if (assignedIdx === spotIdx) {
-      const matchedComments = (guest.mapComments || []).filter(m => !m.spotName || m.spotName === spot.name);
+      const guestComments = selectedAppearance ? selectedAppearance.mapComments : guest.mapComments;
+      const guestExpressions = selectedAppearance ? selectedAppearance.expressions : guest.expressions;
+      const matchedComments = (guestComments || []).filter(m => !m.spotName || m.spotName === spot.name);
       const pool = matchedComments.length > 0
         ? matchedComments
         : [{ exprKey: "smile", text: "「ここにも探索の痕跡があるね。」" }];
       const drawn = getDrawnLineForTarget(`guest_${spotIdx}_${guest.id}`, pool, "smile", "「ここにも探索の痕跡があるね。」");
-      const exprObj = getExprByKey(drawn.exprKey, guest.expressions);
+      const exprObj = getExprByKey(drawn.exprKey, guestExpressions);
       list.push({
         key: `guest_${spotIdx}_${guest.id}`,
         kind: "guest",
