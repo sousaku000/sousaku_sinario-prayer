@@ -1910,7 +1910,7 @@
         <button type="button" class="mode-tab-btn" id="modebtn-home" onclick="switchTab('home')">トップ</button>
         <button type="button" class="mode-tab-btn" id="modebtn-play" onclick="switchTab('play')">1. プレイ</button>
         <button type="button" class="mode-tab-btn" id="modebtn-chara" onclick="switchTab('chara')">2. キャラ設定</button>
-        <button type="button" class="mode-tab-btn" id="modebtn-editor" onclick="switchTab('editor')">3. シナリオ作成</button>
+        <button type="button" class="mode-tab-btn" id="modebtn-editor" onclick="switchTab('editor')">3. シナリオ編集</button>
       </div>
     </div>
 
@@ -1969,10 +1969,18 @@
           <span class="home-menu-arrow">→</span>
         </button>
 
-        <button type="button" class="home-menu-btn" onclick="switchTab('editor')">
+        <button type="button" class="home-menu-btn" onclick="openScenarioEditor()">
           <div>
-            <span class="home-menu-title">3. シナリオ作成</span>
+            <span class="home-menu-title">3. シナリオ編集</span>
             <span class="home-menu-desc">基本/NPC/マップ/メインストーリー/イベント/用語集/Q&amp;Aをサブタブごとに作成します</span>
+          </div>
+          <span class="home-menu-arrow">→</span>
+        </button>
+
+        <button type="button" class="home-menu-btn" onclick="createNewScenario()">
+          <div>
+            <span class="home-menu-title">＋ 新規シナリオを作成</span>
+            <span class="home-menu-desc">新しいシナリオとキャラクターを一から作成します。現在のシナリオとは別に保存されます</span>
           </div>
           <span class="home-menu-arrow">→</span>
         </button>
@@ -2632,7 +2640,7 @@
 
     <div id="editor-content-wrapper" class="card">
       <div class="row" style="justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:6px; margin-bottom:12px;">
-        <h2 style="border:none; margin:0; padding:0;">シナリオ作成</h2>
+        <h2 style="border:none; margin:0; padding:0;">シナリオ編集</h2>
         <span class="save-status-msg" id="editor-draft-status" style="margin:0;"></span>
       </div>
       <p class="hint">項目ごとにサブタブを切り替えて編集できます。編集内容はローカルに自動下書き保存され、JSON出力でいつでも保存・配布可能です。</p>
@@ -2647,40 +2655,6 @@
         <button type="button" class="subtab-btn" id="edtab-qa" onclick="switchEditorSubtab('qa')">Q&amp;A</button>
       </div>
 
-      <div id="scenario-lock-banner" class="lock-banner unlocked">
-        <div class="row" style="justify-content:space-between; align-items:center;">
-          <div>
-            <strong>シナリオJSON ロック設定（編集・閲覧）</strong>
-            <span id="scenario-lock-badge" class="lock-badge open">ロックなし</span>
-            <div class="hint" id="scenario-lock-desc" style="margin-top:2px;">書き出すシナリオJSONに編集ロック・閲覧ロックを設定できます。PINを設定すると読込後に解除PINが必要になります。</div>
-          </div>
-        </div>
-        <div id="scenario-lock-owner-controls" class="row" style="margin-top:8px; align-items:flex-end;">
-          <div class="col" style="max-width:220px;">
-            <label style="margin-top:0;">
-              <input type="checkbox" id="ed-scenario-locked" onchange="toggleScenarioLockSetting(this.checked)">
-              書き出しJSONを編集ロックする
-            </label>
-          </div>
-          <div class="col" style="max-width:220px;">
-            <label style="margin-top:0;">
-              <input type="checkbox" id="ed-scenario-view-locked" onchange="toggleScenarioViewLockSetting(this.checked)">
-              書き出しJSONを閲覧ロックする
-            </label>
-          </div>
-          <div class="col" style="max-width:240px;">
-            <label style="margin-top:0;">解除用PIN（任意・空白ならPIN不要）</label>
-            <input type="password" id="ed-scenario-pin" placeholder="例：1234" oninput="updateScenarioPin(this.value)">
-          </div>
-        </div>
-        <div id="scenario-unlock-controls" class="row" style="display:none; margin-top:8px; align-items:flex-end;">
-          <div class="col" style="max-width:240px;">
-            <label style="margin-top:0;">編集ロック解除用PINを入力</label>
-            <input type="password" id="unlock-scenario-pin-input" placeholder="PINを入力">
-          </div>
-          <button type="button" class="btn btn-success" onclick="unlockScenarioEdit()">編集ロックを解除する</button>
-        </div>
-      </div>
 
       <fieldset id="scenario-editor-fieldset" style="border:none; margin:0; padding:0;">
         <div class="editor-global-layout">
@@ -2927,6 +2901,7 @@
         <div class="row" style="margin-top:10px;">
           <button type="button" class="btn col" onclick="applyEditorToPlay()">テストプレイする</button>
           <button type="button" class="btn col" onclick="exportScenarioJSON()">シナリオJSON書き出し</button>
+          <button type="button" class="btn btn-sub col" onclick="exportScenarioJSON('distribution')">配布用コピーを書き出す</button>
         </div>
       </fieldset>
     </div>
@@ -3575,6 +3550,11 @@ let editorHistoryCaptureBound = false;
 const selectedSceneIndices = new Set();
 const UNGROUPED_KEY = "__UNGROUPED__";
 const EDITOR_DRAFT_STORAGE_KEY = "async_rp_editor_draft_v17_2";
+const ACTIVE_WORKSPACE_STORAGE_KEY = "async_rp_active_workspace_v1";
+function workspaceStorageKey(base) {
+  const id = String((currentScenario && currentScenario.workspaceId) || "default");
+  return `${base}_${encodeURIComponent(id)}`;
+}
 let editorDraftSaveTimer = null;
 let focusedEditorSceneIdx = null;
 let editorSceneEditMode = "list";
@@ -3714,11 +3694,12 @@ function showEditorDraftStatus(msg) {
 
 function saveEditorDraftNow() {
   try {
+    safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, currentScenario.workspaceId || "default");
     const payload = {
       savedAt: new Date().toISOString(),
       scenario: currentScenario
     };
-    const ok = safeStorageSetItem(EDITOR_DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    const ok = safeStorageSetItem(`${EDITOR_DRAFT_STORAGE_KEY}_${encodeURIComponent(currentScenario.workspaceId || "default")}`, JSON.stringify(payload));
     if (ok) {
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, "0");
@@ -3741,7 +3722,10 @@ function scheduleEditorDraftSave() {
 
 function loadEditorDraftIfAvailable() {
   try {
-    const raw = localStorage.getItem(EDITOR_DRAFT_STORAGE_KEY);
+    const activeId = localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+    if (activeId) currentScenario.workspaceId = activeId;
+    const draftKey = `${EDITOR_DRAFT_STORAGE_KEY}_${encodeURIComponent(currentScenario.workspaceId || "default")}`;
+    const raw = localStorage.getItem(draftKey) || localStorage.getItem(EDITOR_DRAFT_STORAGE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
     if (parsed && parsed.scenario && Array.isArray(parsed.scenario.scenes)) {
@@ -4367,6 +4351,7 @@ function normalizeNPC(raw, idx) {
 
 function normalizeScenario(raw) {
   const copy = JSON.parse(JSON.stringify(raw || {}));
+  copy.workspaceId = String(copy.workspaceId || ("ws_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8)));
   copy.title = copy.title || "無題のシナリオ";
   copy.author = copy.author || "不明";
   copy.tags = copy.tags !== undefined ? String(copy.tags) : "";
@@ -4642,16 +4627,21 @@ window.addEventListener("DOMContentLoaded", () => {
   const storyChk = document.getElementById("spoiler-chapter-tag-toggle");
   if (storyChk) storyChk.checked = includeSpoilerChapterTag;
 
-  loadCharaFromStorage();
   loadEditorDraftIfAvailable();
+  loadCharaFromStorage();
   syncCharaForm();
   renderEditor();
   startScenario(currentScenario, false, true);
   switchTab("home");
 });
 
+function isDistributionLocked() {
+  return !!(currentScenario && currentScenario.distributionLocked);
+}
+
 function updateScenarioViewLockGates() {
   const isViewLocked = !!(currentScenario && currentScenario.lock && currentScenario.lock.viewLocked);
+  const isDistribution = isDistributionLocked();
 
   const playGate = document.getElementById("scenario-view-lock-gate");
   const playWrap = document.getElementById("play-content-wrapper");
@@ -4669,9 +4659,14 @@ function updateScenarioViewLockGates() {
 
   const edGate = document.getElementById("editor-view-lock-gate");
   const edWrap = document.getElementById("editor-content-wrapper");
-  if (edGate && edWrap) {
-    edGate.style.display = isViewLocked ? "block" : "none";
-    edWrap.style.display = isViewLocked ? "none" : "block";
+  if (edGate) edGate.style.display = "none";
+  if (edWrap) edWrap.style.display = (isViewLocked || isDistribution) ? "none" : "block";
+
+  const editorTab = document.getElementById("modebtn-editor");
+  if (editorTab) {
+    editorTab.disabled = isDistribution;
+    editorTab.title = isDistribution ? "配布用シナリオは編集できません。新規シナリオを作成してください。" : "";
+    editorTab.style.opacity = isDistribution ? "0.55" : "";
   }
 }
 
@@ -4723,6 +4718,10 @@ function updateTopbarAndRailVisibility() {
 }
 
 function switchTab(tabName) {
+  if (isDistributionLocked() && tabName === "editor") {
+    alert("このシナリオは配布用のため、シナリオ編集はできません。新規シナリオを作成すると編集できます。");
+    return;
+  }
   activeTabName = tabName;
   const topBar = document.getElementById("top-global-bar");
   const playSubnav = document.getElementById("play-top-subnav");
@@ -4765,6 +4764,73 @@ function switchTab(tabName) {
 
   updateTopbarAndRailVisibility();
   updateEditorStoryLayoutWidth();
+}
+
+function openScenarioEditor() {
+  if (isDistributionLocked()) {
+    alert("このシナリオは配布用のため編集できません。新規シナリオを作成してください。");
+    return;
+  }
+  switchTab("editor");
+}
+
+function createNewScenario() {
+  if (!confirm("新しいシナリオを作成しますか？\n現在のシナリオとキャラクターは別々に保存され、内容は引き継がれません。")) return;
+
+  const fresh = JSON.parse(JSON.stringify(SAMPLE_SCENARIO));
+  fresh.workspaceId = "ws_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+  fresh.title = "新しいシナリオ";
+  fresh.author = "";
+  fresh.tags = "";
+  fresh.description = "";
+  fresh.detailImage = "";
+  fresh.titleLogo = "";
+  fresh.editorMemo = "";
+  fresh.chapters = [{ id: "ch_01", title: "第1章" }];
+  fresh.scenes = [{ id: "#1", group: "", chapterId: "ch_01", location: "", image: "", hasChoices: false, roleRoutes: [], lines: [{ type: "narration", text: "", image: "" }], isEnding: false, endingTitle: "", choices: [] }];
+  fresh.startScene = "#1";
+  fresh.npcs = [{ id: "npc_01", roleType: "main", name: "案内人", profile: "", fullbodyImage: "", expressions: [] }];
+  fresh.mapSpots = [{ id: "spot_default", name: "開始地点", region: "探索エリア", description: "", image: "", entities: [] }];
+  fresh.events = [];
+  fresh.glossary = [];
+  fresh.qa = [];
+  fresh.charaPreset = { creatableMemo: "", useStats: true, useHP: false, initialHP: 100, maxHP: 100, maxStatTotal: 15, statItems: DEFAULT_STAT_ITEMS.map(x => ({ ...x })), stats: { str: 5, int: 5, luk: 5 }, customFields: [] };
+  fresh.lock = { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
+  fresh.qaLock = { locked: false, pinHash: "", pinHintPlain: "" };
+  fresh.distributionLocked = false;
+
+  currentScenario = normalizeScenario(fresh);
+  charaData = {
+    id: "chara_" + Date.now(), name: "", gender: "男性", age: "", height: "",
+    firstPerson: "私", secondPerson: "あなた", thirdPerson: "あの人", profile: "",
+    stats: { str: 5, int: 5, luk: 5 }, statsLocked: false, statAppliedEvents: [], statScenarioKey: currentScenario.title,
+    currentHP: 100, hpAppliedEvents: [], hpScenarioKey: currentScenario.title, customValues: {}, lockedCustomFields: {},
+    fullbodyImage: "", expressions: DEFAULT_EXPR_DEFS.map(d => ({ ...d })), appearances: null,
+    activeAppearanceId: "appearance_normal", mapAppearanceId: "appearance_normal",
+    exportProfile: { desiredSpots: [], mapComments: [] }
+  };
+  savedCharacters = [];
+  otherCharacters = [];
+  personalEvents = [];
+  playHistory = [];
+  playerActionLogs = {};
+  mainStoryLogs.length = 0;
+  completedChapterIds.clear();
+  currentSceneId = currentScenario.startScene;
+  activeEditorChapterId = currentScenario.chapters[0].id;
+  focusedEditorSceneIdx = null;
+  activeEditorSubtab = "basic";
+  activePlayStage = "entry";
+  safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, currentScenario.workspaceId);
+  persistCharaAndSlots();
+  saveOtherCharactersToStorage();
+  savePersonalEventsToStorage();
+  saveEditorDraftNow();
+  renderEditor();
+  syncCharaForm();
+  startScenario(currentScenario, false, false);
+  switchTab("editor");
+  alert("新しいシナリオを作成しました！キャラクターも新規登録できます。");
 }
 
 function openPlayModeFromHome() {
@@ -5051,8 +5117,8 @@ function upsertSavedCharacterSlot(cData) {
 }
 
 function persistCharaAndSlots() {
-  safeStorageSetItem("async_rp_chara_v1", JSON.stringify(charaData));
-  safeStorageSetItem("async_rp_saved_charas_v1", JSON.stringify(savedCharacters));
+  safeStorageSetItem(workspaceStorageKey("async_rp_chara_v1"), JSON.stringify(charaData));
+  safeStorageSetItem(workspaceStorageKey("async_rp_saved_charas_v1"), JSON.stringify(savedCharacters));
 }
 
 function getCharaProgressKey(charaId) {
@@ -5098,9 +5164,11 @@ function renderSavedCharacterSelectList() {
   savedCharacters.forEach(sc => ensureCharacterAppearances(sc));
   const container = document.getElementById("saved-chara-list-container");
   if (!container) return;
-  if (savedCharacters.length === 0) {
-    upsertSavedCharacterSlot(charaData);
+  if (savedCharacters.length === 0 && !String(charaData.name || "").trim()) {
+    container.innerHTML = `<div class="hint">このシナリオに登録されたキャラクターはまだいません。</div><button type="button" class="btn" style="margin-top:8px;" onclick="openNewCharacterCreation()">新しいキャラクターを登録</button>`;
+    return;
   }
+  if (savedCharacters.length === 0) upsertSavedCharacterSlot(charaData);
 
   const showStats = isStatsEnabled();
 
@@ -5223,12 +5291,12 @@ function normalizePersonalEvent(ev, idx) {
 }
 
 function savePersonalEventsToStorage() {
-  return safeStorageSetItem("async_rp_personal_events_v1", JSON.stringify(personalEvents));
+  return safeStorageSetItem(workspaceStorageKey("async_rp_personal_events_v1"), JSON.stringify(personalEvents));
 }
 
 function loadCharaFromStorage() {
   try {
-    const saved = localStorage.getItem("async_rp_chara_v1");
+    const saved = localStorage.getItem(workspaceStorageKey("async_rp_chara_v1")) || localStorage.getItem("async_rp_chara_v1");
     if (saved) {
       const parsed = JSON.parse(saved);
       const exp = parsed.exportProfile || {};
@@ -5269,18 +5337,18 @@ function loadCharaFromStorage() {
       };
     }
 
-    const savedSlotsRaw = localStorage.getItem("async_rp_saved_charas_v1");
+    const savedSlotsRaw = localStorage.getItem(workspaceStorageKey("async_rp_saved_charas_v1")) || localStorage.getItem("async_rp_saved_charas_v1");
     if (savedSlotsRaw) {
       const parsedSlots = JSON.parse(savedSlotsRaw);
       if (Array.isArray(parsedSlots) && parsedSlots.length > 0) {
         savedCharacters = parsedSlots.map(c => ({ ...c, statsLocked: c.statsLocked !== false }));
       }
     }
-    if (savedCharacters.length === 0) {
+    if (savedCharacters.length === 0 && String(charaData.name || "").trim()) {
       savedCharacters = [JSON.parse(JSON.stringify(charaData))];
     }
 
-    const savedOthers = localStorage.getItem("async_rp_other_charas_v1");
+    const savedOthers = localStorage.getItem(workspaceStorageKey("async_rp_other_charas_v1")) || localStorage.getItem("async_rp_other_charas_v1");
     if (savedOthers) {
       const parsedOthers = JSON.parse(savedOthers);
       if (Array.isArray(parsedOthers)) {
@@ -5288,7 +5356,7 @@ function loadCharaFromStorage() {
       }
     }
 
-    const savedPersonalEv = localStorage.getItem("async_rp_personal_events_v1");
+    const savedPersonalEv = localStorage.getItem(workspaceStorageKey("async_rp_personal_events_v1")) || localStorage.getItem("async_rp_personal_events_v1");
     if (savedPersonalEv) {
       const parsedPe = JSON.parse(savedPersonalEv);
       if (Array.isArray(parsedPe)) {
@@ -5436,7 +5504,7 @@ function normalizeGuestCharacter(c) {
 }
 
 function saveOtherCharactersToStorage() {
-  return safeStorageSetItem("async_rp_other_charas_v1", JSON.stringify(otherCharacters));
+  return safeStorageSetItem(workspaceStorageKey("async_rp_other_charas_v1"), JSON.stringify(otherCharacters));
 }
 
 function renderCustomFieldsInCharaForm() {
@@ -6329,44 +6397,7 @@ function unlockScenarioEdit() {
 }
 
 function updateScenarioLockBannerUI() {
-  const lock = currentScenario.lock || { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
-  const isLocked = !!lock.locked;
-  const isViewLocked = !!lock.viewLocked;
-  const banner = document.getElementById("scenario-lock-banner");
-  const badge = document.getElementById("scenario-lock-badge");
-  const desc = document.getElementById("scenario-lock-desc");
-  const ownerCtrl = document.getElementById("scenario-lock-owner-controls");
-  const unlockCtrl = document.getElementById("scenario-unlock-controls");
-  const fieldset = document.getElementById("scenario-editor-fieldset");
-  const chk = document.getElementById("ed-scenario-locked");
-  const viewChk = document.getElementById("ed-scenario-view-locked");
-  const pinInp = document.getElementById("ed-scenario-pin");
-
-  if (chk) chk.checked = isLocked;
-  if (viewChk) viewChk.checked = isViewLocked;
-  if (pinInp && document.activeElement !== pinInp) {
-    pinInp.value = lock.pinHintPlain || "";
-  }
-
-  if (isLocked) {
-    banner.className = "lock-banner";
-    badge.className = "lock-badge";
-    badge.textContent = isViewLocked ? "編集＋閲覧ロック中" : "編集ロック中";
-    desc.textContent = lock.pinHash
-      ? "このシナリオはPINでロックされています。解除PINを入力すると編集・設定変更が可能になります。"
-      : "このシナリオはロックされています。下のボタンから解除できます。";
-    ownerCtrl.style.display = "none";
-    unlockCtrl.style.display = "flex";
-    if (fieldset) fieldset.disabled = true;
-  } else {
-    banner.className = "lock-banner unlocked";
-    badge.className = "lock-badge open";
-    badge.textContent = isViewLocked ? "閲覧ロック有効（編集中は解除）" : "ロックなし";
-    desc.textContent = "書き出すシナリオJSONに編集ロック・閲覧ロックを設定できます。PINを設定すると読込後に解除PINが必要になります。";
-    ownerCtrl.style.display = "flex";
-    unlockCtrl.style.display = "none";
-    if (fieldset) fieldset.disabled = false;
-  }
+  // 旧バージョンJSONとの互換用。シナリオ編集ロック設定UIは廃止。
 }
 
 function toggleQALockSetting(checked) {
@@ -11290,16 +11321,25 @@ function applyEditorToPlay() {
   alert("シナリオを反映しました！");
 }
 
-function exportScenarioJSON() {
+function exportScenarioJSON(exportMode = "normal") {
   const built = collectScenarioFromForm();
   saveEditorDraftNow();
   const exportSource = removeLegacyAudioFields(built);
   const payloadObj = JSON.parse(JSON.stringify(includeImagesInExport ? exportSource : stripImagesFromScenario(exportSource)));
+  const isDistribution = exportMode === "distribution";
+  if (isDistribution) {
+    // 元データには触れず、配布用コピーだけをプレイ専用モードにする。
+    payloadObj.distributionLocked = true;
+    payloadObj.lock = { locked: false, viewLocked: false, pinHash: "", pinHintPlain: "" };
+    payloadObj.qaLock = { locked: false, pinHash: "", pinHintPlain: "" };
+  } else {
+    payloadObj.distributionLocked = false;
+  }
   const blob = new Blob([JSON.stringify(payloadObj, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = (built.title || "scenario") + ".json";
+  a.download = (built.title || "scenario") + (isDistribution ? "_配布用" : "") + ".json";
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -11338,6 +11378,10 @@ function importScenarioJSON(event, preserveProgress = true) {
       const cleanedData = removeLegacyAudioFields(data);
       const normalized = normalizeScenario(cleanedData);
       currentScenario = normalized;
+      safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, currentScenario.workspaceId);
+      charaData = { id: "chara_default_01", name: "", gender: "男性", age: "18歳", height: "", firstPerson: "私", secondPerson: "あなた", thirdPerson: "あの人", profile: "", stats: {}, statsLocked: false, statAppliedEvents: [], statScenarioKey: "", currentHP: 100, hpAppliedEvents: [], hpScenarioKey: "", customValues: {}, lockedCustomFields: {}, fullbodyImage: "", expressions: DEFAULT_EXPR_DEFS.map(d => ({ ...d })), appearances: null, activeAppearanceId: "appearance_normal", mapAppearanceId: "appearance_normal", exportProfile: { desiredSpots: [], mapComments: [] } };
+      savedCharacters = []; otherCharacters = []; personalEvents = [];
+      loadCharaFromStorage();
       activeEditorChapterId = currentScenario.chapters[0].id;
       focusedEditorSceneIdx = null;
       saveEditorDraftNow();
@@ -11345,10 +11389,14 @@ function importScenarioJSON(event, preserveProgress = true) {
 
       const shouldJumpToPlay = !preserveProgress;
       startScenario(normalized, shouldJumpToPlay, preserveProgress);
-      if (shouldJumpToPlay) {
+      if (normalized.distributionLocked) {
+        activePlayStage = "entry";
+        switchTab("play");
+      } else if (shouldJumpToPlay) {
         activePlayStage = "game";
         switchTab("play");
       }
+      updateScenarioViewLockGates();
       alert(preserveProgress
         ? "シナリオファイルを読み込みました（現在の進行状況・行動ログは維持されています）！"
         : "シナリオファイルを読み込みました！");
