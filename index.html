@@ -7018,11 +7018,16 @@ function renderScene() {
         else { nextBtn.disabled = false; nextBtn.textContent = scene.isEnding ? "結末を記録する →" : "次のシーンへ →"; }
       }
     } else if (ln.type === "hp") {
+      const scenarioHpKey = String((currentScenario && currentScenario.title) || "default");
       const legacyHpEventKey = `${scene.id}::${ln.eventId || idx}`;
-      const hpEventKey = `${currentScenario.title || "default"}::${legacyHpEventKey}`;
+      const hpEventKey = `${scenarioHpKey}::${legacyHpEventKey}`;
       const appliedHpEvents = Array.isArray(charaData.hpAppliedEvents) ? charaData.hpAppliedEvents : [];
-      // 旧形式のキーも確認し、既存セーブで適用済みのHPイベントを再適用しない。
-      if (isHPEnabled() && !appliedHpEvents.includes(hpEventKey) && !appliedHpEvents.includes(legacyHpEventKey)) {
+      // 旧形式キーは、保存データのHPが現在のシナリオに属すると確認できる場合だけ参照する。
+      // 別シナリオの旧記録によって、現在の回復イベントが誤ってスキップされることを防ぐ。
+      const legacyKeyBelongsToCurrentScenario = String(charaData.hpScenarioKey || "") === scenarioHpKey;
+      const alreadyApplied = appliedHpEvents.includes(hpEventKey) ||
+        (legacyKeyBelongsToCurrentScenario && appliedHpEvents.includes(legacyHpEventKey));
+      if (isHPEnabled() && !alreadyApplied) {
         applyHPChange(ln.hpChange, `シーン「${formatText(scene.location)}」HPイベント`, hpEventKey);
       }
       if (isHPEnabled() && Number(charaData.currentHP) <= 0 && scene.hpZeroSceneId) {
