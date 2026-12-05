@@ -11108,7 +11108,8 @@ function applyEditorToPlay() {
 function exportScenarioJSON() {
   const built = collectScenarioFromForm();
   saveEditorDraftNow();
-  const payloadObj = JSON.parse(JSON.stringify(includeImagesInExport ? built : stripImagesFromScenario(built)));
+  const exportSource = removeLegacyAudioFields(built);
+  const payloadObj = JSON.parse(JSON.stringify(includeImagesInExport ? exportSource : stripImagesFromScenario(exportSource)));
   const blob = new Blob([JSON.stringify(payloadObj, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -11116,6 +11117,25 @@ function exportScenarioJSON() {
   a.download = (built.title || "scenario") + ".json";
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// 旧JSONに残っている音声・BGM・効果音関連データを再帰的に除去する。
+function removeLegacyAudioFields(value) {
+  if (Array.isArray(value)) return value.map(removeLegacyAudioFields);
+  if (!value || typeof value !== "object") return value;
+
+  const cleaned = {};
+  for (const [key, child] of Object.entries(value)) {
+    const normalizedKey = String(key).replace(/[\s_\-]/g, "").toLowerCase();
+    const isLegacyAudioField =
+      /^(?:audio|sound|bgm|sfx|se|voice|voiceaudio|effectsound|soundeffect|効果音|音声|音源|bgm設定|効果音設定)$/.test(normalizedKey) ||
+      /^(?:audio|sound|bgm|sfx|voice|effectsound|soundeffect)/.test(normalizedKey) ||
+      /^se(?:$|[_-]|[A-Z])/.test(String(key)) ||
+      /(?:効果音|音声|音源)$/.test(normalizedKey);
+    if (isLegacyAudioField) continue;
+    cleaned[key] = removeLegacyAudioFields(child);
+  }
+  return cleaned;
 }
 
 // ==================== シナリオJSON読み込み ====================
@@ -11130,7 +11150,8 @@ function importScenarioJSON(event, preserveProgress = true) {
         alert("正しいシナリオJSON形式ではありません（scenesが見つかりません）。");
         return;
       }
-      const normalized = normalizeScenario(data);
+      const cleanedData = removeLegacyAudioFields(data);
+      const normalized = normalizeScenario(cleanedData);
       currentScenario = normalized;
       activeEditorChapterId = currentScenario.chapters[0].id;
       focusedEditorSceneIdx = null;
