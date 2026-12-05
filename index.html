@@ -1802,7 +1802,10 @@
   .scene-visual-speaker { font-weight:800; color:#9fe5d1; margin-bottom:6px; }
   .scene-visual-dialogue-text { white-space:pre-wrap; line-height:1.7; }
   .scene-visual-choice-list { display:grid; gap:6px; margin-top:10px; }
-  .scene-visual-choice { border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:7px 10px; color:#fff; background:rgba(255,255,255,.09); }
+  .scene-visual-choice { border:1px solid var(--accent); border-radius:8px; padding:7px 10px; color:#fff; background:rgba(108,140,255,.16); }
+  .scene-visual-choice-preview { border-color:var(--accent); background:rgba(10,14,28,.92); color:#fff; }
+  .scene-visual-choice-preview .scene-visual-choice-list { margin-top:12px; }
+  .scene-visual-choice-preview .scene-visual-choice { text-align:left; }
   .scene-visual-side { min-width:0; background:var(--panel-light); border:1px solid var(--border); border-radius:12px; padding:12px; }
   .scene-visual-line-list { display:grid; gap:6px; max-height:270px; overflow:auto; margin:8px 0 12px; }
   .scene-visual-line-item { width:100%; text-align:left; border:1px solid var(--border); border-left:4px solid var(--line-type-color,var(--border)); border-radius:8px; padding:8px 10px; background:var(--panel); color:var(--text); cursor:pointer; }
@@ -9715,7 +9718,7 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
           ` : ""}
         </div>
         <label>テキスト</label>
-        <textarea style="min-height:54px;" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value)">${escapeHTML(ln.text || "")}</textarea>
+        <textarea rows="1" style="height:38px; min-height:38px; max-height:54px; resize:none; overflow-y:hidden;" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value); autoResizeLineTextarea(this)" onfocus="autoResizeLineTextarea(this)">${escapeHTML(ln.text || "")}</textarea>
       </div>
     `;
   }).map((cardHtml, lineIdx) => cardHtml + renderSceneLineInsertToolbar(globalIdx, lineIdx)).join("");
@@ -9991,13 +9994,18 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
           <div class="novel-stage scene-visual-stage" style="${stageImage ? `background-image:url('${escapeAttr(stageImage)}');` : ""}">
             <div class="novel-stage-shade"></div>
             <div class="novel-stage-content scene-visual-stage-inner">
-              ${npc && !isChoice ? buildNPCDialogueHTML(Object.assign({}, ln, { __sceneIdx: globalIdx, __lineIdx: lineIdx }), npc, expr) : `
-                <div class="narration-box">
-                  <div id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</div>
-                  ${isChoice && choicesPreview ? `<div class="scene-visual-choice-list">${choicesPreview}</div>` : ""}
+              ${isChoice ? `
+                <div class="inline-choice-prompt-box scene-visual-choice-preview">
+                  <strong>◆ 分岐ポイント：</strong><span id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</span>
+                  ${choicesPreview ? `<div class="scene-visual-choice-list">${choicesPreview}</div>` : ""}
                   ${buildLineImageHTML(ln, `${formatText(sc.location)}（${lineIdx + 1}行目）`)}
                 </div>
-              `}
+              ` : (npc ? buildNPCDialogueHTML(Object.assign({}, ln, { __sceneIdx: globalIdx, __lineIdx: lineIdx }), npc, expr) : `
+                <div class="narration-box">
+                  <div id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</div>
+                  ${buildLineImageHTML(ln, `${formatText(sc.location)}（${lineIdx + 1}行目）`)}
+                </div>
+              `)}
             </div>
           </div>
           <div class="hint" style="margin-top:6px;">選択中の行に専用背景画像があれば画面全体に表示し、未設定ならシーン背景を使用します。</div>
@@ -10759,6 +10767,14 @@ function changeLineType(sceneIdx, lineIdx, newType) {
   }
   renderEditorScenes();
   scheduleEditorDraftSave();
+}
+
+function autoResizeLineTextarea(el) {
+  if (!el) return;
+  el.style.height = "38px";
+  const maxHeight = 54;
+  el.style.height = Math.min(el.scrollHeight, maxHeight) + "px";
+  el.style.overflowY = "hidden";
 }
 
 function updateLineField(sceneIdx, lineIdx, prop, val) {
