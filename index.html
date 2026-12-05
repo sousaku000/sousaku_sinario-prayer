@@ -1803,8 +1803,14 @@
   .scene-visual-dialogue-text { white-space:pre-wrap; line-height:1.7; }
   .scene-visual-choice-list { display:grid; gap:6px; margin-top:10px; }
   .scene-visual-choice { border:1px solid var(--accent); border-radius:8px; padding:7px 10px; color:#fff; background:rgba(108,140,255,.16); }
-  .scene-visual-choice-preview { border-color:var(--accent); background:rgba(10,14,28,.92); color:#fff; }
-  .scene-visual-choice-preview .scene-visual-choice-list { margin-top:12px; }
+  .scene-visual-choice-preview {
+    box-sizing:border-box; width:min(100%,520px); align-self:flex-end;
+    border:1px solid var(--accent); border-radius:10px; padding:10px 12px;
+    background:rgba(10,14,28,.94); color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.28);
+  }
+  .scene-visual-choice-preview .scene-visual-dialogue-text { display:block; line-height:1.55; }
+  .scene-visual-choice-preview .scene-visual-choice-list { margin-top:8px; gap:5px; }
+  .scene-visual-choice-preview .scene-visual-choice { padding:6px 9px; border-color:var(--accent); background:rgba(108,140,255,.18); }
   .scene-visual-choice-preview .scene-visual-choice { text-align:left; }
   .scene-visual-side { min-width:0; background:var(--panel-light); border:1px solid var(--border); border-radius:12px; padding:12px; }
   .scene-visual-line-list { display:grid; gap:6px; max-height:270px; overflow:auto; margin:8px 0 12px; }
@@ -1858,13 +1864,10 @@
     padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
     font-size:clamp(1rem,2vw,1.35rem); line-height:1.7;
   }
-  .novel-stage .narration-box, .scene-visual-stage .scene-visual-dialogue {
-    width:100%; max-height:42%; overflow:auto; padding:clamp(12px,2vw,22px);
-    border:1px solid rgba(255,255,255,.55); border-radius:12px;
-    background:rgba(10,14,28,.91); color:#fff; box-shadow:0 8px 28px rgba(0,0,0,.38);
-  }
-  .novel-stage .inline-choice-prompt-box {
-    width:100%; padding:16px; border-radius:12px; background:rgba(10,14,28,.92); color:#fff;
+  .novel-stage .inline-choice-prompt-box, .scene-visual-stage .inline-choice-prompt-box {
+    box-sizing:border-box; width:100%; max-height:none; overflow:visible;
+    padding:clamp(10px,1.8vw,16px); border-radius:12px;
+    background:rgba(10,14,28,.92); color:#fff;
   }
   .novel-stage .line-inline-image-box, .scene-visual-stage .line-inline-image-box {
     max-height:120px; margin-top:8px; padding:3px; background:transparent; border:0;
@@ -6569,6 +6572,17 @@ function evaluateSceneRoleAutoRoutes(scene) {
 }
 
 // NPCセリフの表示HTMLをプレビューとプレイ画面で共有する。
+function buildNarrationDialogueHTML(contentHTML) {
+  return `
+    <div class="chat-msg-row narration-msg-row">
+      <div class="chat-bubble-wrap">
+        <div class="chat-bubble">${contentHTML}</div>
+      </div>
+    </div>
+  `;
+}
+
+// NPCセリフの表示HTMLをプレビューとプレイ画面で共有する。
 function buildNPCDialogueHTML(line, npc, exprObj) {
   const useLineOverride = !!(line && line.visualOverride);
   const x = Math.max(-45, Math.min(45, Number(useLineOverride ? line.visualPosX : npc && npc.visualPosX) || 0));
@@ -6693,7 +6707,7 @@ function renderScene() {
     progEl.textContent = "本文なし";
     prevBtn.disabled = true;
     nextBtn.disabled = true;
-    streamEl.innerHTML = `<div class="narration-box">（このシーンにはまだ本文が設定されていません）</div>`;
+    streamEl.innerHTML = buildNarrationDialogueHTML("（このシーンにはまだ本文が設定されていません）");
   } else {
     const idx = storyLineState.lineIndex;
     const ln = lines[idx];
@@ -6709,7 +6723,7 @@ function renderScene() {
       }
       const statItem = getStatItems().find(it => it.key === ln.statKey);
       const statLabel = statItem ? statItem.label : (ln.statKey || "ステータス");
-      streamEl.innerHTML = `<div class="narration-box">${escapeHTML(formatText(ln.text || "ステータスが変動した。"))}<div style="margin-top:8px;color:${Number(ln.statChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">${escapeHTML(statLabel)} ${Number(ln.statChange) > 0 ? "+" : ""}${Number(ln.statChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}</div>`;
+      streamEl.innerHTML = buildNarrationDialogueHTML(`${escapeHTML(formatText(ln.text || "ステータスが変動した。"))}<div style="margin-top:8px;color:${Number(ln.statChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">${escapeHTML(statLabel)} ${Number(ln.statChange) > 0 ? "+" : ""}${Number(ln.statChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}`);
       if (!isLastLine) { nextBtn.disabled = false; nextBtn.textContent = "すすむ →"; }
       else {
         const hasTrailingChoices = !scene.isEnding && scene.hasChoices && Array.isArray(scene.choices) && scene.choices.length > 0;
@@ -6725,7 +6739,7 @@ function renderScene() {
         // 結果メッセージを表示してから「すすむ」で、このシーン固有のHP0分岐へ移動する。
         storyLineState.hpZeroPending = true;
       }
-      streamEl.innerHTML = `<div class="narration-box">${escapeHTML(formatText(ln.text || "HPが変動した。"))}<div style="margin-top:8px;color:${Number(ln.hpChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}</div>`;
+      streamEl.innerHTML = buildNarrationDialogueHTML(`${escapeHTML(formatText(ln.text || "HPが変動した。"))}<div style="margin-top:8px;color:${Number(ln.hpChange) >= 0 ? "var(--success)" : "var(--danger)"};font-weight:bold;">HP ${Number(ln.hpChange) > 0 ? "+" : ""}${Number(ln.hpChange) || 0}</div>${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}`);
       if (storyLineState.hpZeroPending) {
         prevBtn.disabled = true;
         nextBtn.disabled = false;
@@ -6775,12 +6789,9 @@ function renderScene() {
         }
       }
     } else {
-      streamEl.innerHTML = `
-        <div class="narration-box">
-          ${escapeHTML(formatText(ln.text))}
-          ${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}
-        </div>
-      `;
+      streamEl.innerHTML = buildNarrationDialogueHTML(
+        `${escapeHTML(formatText(ln.text))}${buildLineImageHTML(ln, `${formatText(scene.location)}（${idx + 1}行目）`)}`
+      );
       if (!isLastLine) {
         nextBtn.disabled = false;
         nextBtn.textContent = "すすむ →";
@@ -9718,7 +9729,7 @@ function renderSingleSceneEditorBlockHTML(sc, globalIdx, totalScenesCount, chapt
           ` : ""}
         </div>
         <label>テキスト</label>
-        <textarea rows="1" style="height:38px; min-height:38px; max-height:54px; resize:none; overflow-y:hidden;" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value); autoResizeLineTextarea(this)" onfocus="autoResizeLineTextarea(this)">${escapeHTML(ln.text || "")}</textarea>
+        <textarea class="line-textarea" rows="1" style="box-sizing:border-box; width:100%; height:38px; min-height:38px; max-height:54px; resize:none; overflow:hidden;" oninput="updateLineField(${globalIdx}, ${lIdx}, 'text', this.value); autoResizeLineTextarea(this)" onfocus="autoResizeLineTextarea(this)">${escapeHTML(ln.text || "")}</textarea>
       </div>
     `;
   }).map((cardHtml, lineIdx) => cardHtml + renderSceneLineInsertToolbar(globalIdx, lineIdx)).join("");
@@ -9996,16 +10007,11 @@ function renderSingleSceneVisualBlockHTML(sc, globalIdx) {
             <div class="novel-stage-content scene-visual-stage-inner">
               ${isChoice ? `
                 <div class="inline-choice-prompt-box scene-visual-choice-preview">
-                  <strong>◆ 分岐ポイント：</strong><span id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</span>
-                  ${choicesPreview ? `<div class="scene-visual-choice-list">${choicesPreview}</div>` : ""}
+                  <strong>◆ 分岐ポイント：</strong>${escapeHTML(formatText(ln.prompt || ln.text || "選択してください："))}
                   ${buildLineImageHTML(ln, `${formatText(sc.location)}（${lineIdx + 1}行目）`)}
                 </div>
-              ` : (npc ? buildNPCDialogueHTML(Object.assign({}, ln, { __sceneIdx: globalIdx, __lineIdx: lineIdx }), npc, expr) : `
-                <div class="narration-box">
-                  <div id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</div>
-                  ${buildLineImageHTML(ln, `${formatText(sc.location)}（${lineIdx + 1}行目）`)}
-                </div>
-              `)}
+              ` : (npc ? buildNPCDialogueHTML(Object.assign({}, ln, { __sceneIdx: globalIdx, __lineIdx: lineIdx }), npc, expr) :
+                buildNarrationDialogueHTML(`<span id="scene-visual-dialogue-text" class="scene-visual-dialogue-text">${escapeHTML(dialogueText)}</span>${buildLineImageHTML(ln, `${formatText(sc.location)}（${lineIdx + 1}行目）`)}`))}
             </div>
           </div>
           <div class="hint" style="margin-top:6px;">選択中の行に専用背景画像があれば画面全体に表示し、未設定ならシーン背景を使用します。</div>
@@ -10355,6 +10361,8 @@ function renderEditorScenes() {
           posInChap
         ));
   container.innerHTML = currentSceneStatus + modeToolbar + sceneEditorHtml;
+  // 初期表示時も、セリフ・地文の入力欄を同じ基準で1～2行に自動調整する。
+  container.querySelectorAll("textarea.line-textarea").forEach(autoResizeLineTextarea);
   updateEditorHistoryButtons();
 }
 
@@ -10771,10 +10779,12 @@ function changeLineType(sceneIdx, lineIdx, newType) {
 
 function autoResizeLineTextarea(el) {
   if (!el) return;
+  // セリフ・地文とも共通：1行38px、2行相当まで最大54px。スクロール・手動リサイズなし。
+  el.style.boxSizing = "border-box";
+  el.style.resize = "none";
+  el.style.overflow = "hidden";
   el.style.height = "38px";
-  const maxHeight = 54;
-  el.style.height = Math.min(el.scrollHeight, maxHeight) + "px";
-  el.style.overflowY = "hidden";
+  el.style.height = Math.min(Math.max(38, el.scrollHeight), 54) + "px";
 }
 
 function updateLineField(sceneIdx, lineIdx, prop, val) {
