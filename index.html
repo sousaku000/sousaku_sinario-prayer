@@ -2017,7 +2017,7 @@
   }
 
   /* スマホ横向き時はストーリーのプレビュー領域だけを画面いっぱいに表示 */
-  @media (orientation: landscape) and (max-height: 700px) {
+  @media (orientation: landscape) and (max-height: 900px) {
     body.mobile-story-fullscreen {
       overflow: hidden !important;
       overscroll-behavior: none;
@@ -5105,7 +5105,9 @@ window.addEventListener("DOMContentLoaded", async () => {
 });
 
 window.addEventListener("resize", () => requestAnimationFrame(syncMobileOrientationLayout));
-window.addEventListener("orientationchange", () => requestAnimationFrame(syncMobileOrientationLayout));
+window.addEventListener("orientationchange", () => {
+  requestAnimationFrame(() => requestAnimationFrame(syncMobileOrientationLayout));
+});
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", () => requestAnimationFrame(syncMobileOrientationLayout));
 }
@@ -5196,10 +5198,19 @@ function isMobileStoryLayout() {
   return !!(window.matchMedia && (window.matchMedia("(max-width: 600px)").matches || window.matchMedia("(pointer: coarse) and (max-width: 900px)").matches));
 }
 function syncMobileOrientationLayout() {
-  // iOS Safariではpointer: coarseの判定やorientationchange直後の値が
-  // 端末・表示状態によって不安定なことがあるため、画面の向きと高さで判定する。
-  const isLandscapeSmallViewport = !!(window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 700px)").matches);
-  const shouldShowStoryOnly = isLandscapeSmallViewport && activeTabName === "play" && activePlayStage === "game" && activePlaySubtab === "story";
+  // iOS Safariではorientationchange直後にmatchMediaや内部状態が
+  // 更新前の値を返す場合があるため、実際の表示領域と表示中のDOMも併用する。
+  const viewportWidth = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0);
+  const viewportHeight = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
+  const isLandscapeSmallViewport = viewportWidth > viewportHeight && viewportWidth <= 1200 && viewportHeight <= 900;
+  const playView = document.getElementById("view-play");
+  const gameStage = document.getElementById("play-stage-game");
+  const storyPanel = document.getElementById("panel-story");
+  const isPlayViewVisible = !!(playView && playView.classList.contains("active"));
+  const isGameStageVisible = !!(gameStage && gameStage.classList.contains("active"));
+  const isStoryPanelVisible = !!(storyPanel && storyPanel.classList.contains("active"));
+  const shouldShowStoryOnly = isLandscapeSmallViewport && isPlayViewVisible && isGameStageVisible && isStoryPanelVisible;
+
   document.body.classList.toggle("mobile-story-fullscreen", shouldShowStoryOnly);
   if (shouldShowStoryOnly) {
     const bar = document.getElementById("top-global-bar");
