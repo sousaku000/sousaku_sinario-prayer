@@ -1978,6 +1978,126 @@
   @media(max-width:600px){.scene-line-palette{position:fixed;z-index:10010;left:0;right:0;bottom:0;max-height:65vh;overflow:auto;border-radius:14px 14px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.35);transform:translateY(calc(100% - 42px));transition:transform .22s ease;padding-top:48px}.scene-line-palette.is-mobile-open{transform:translateY(0)}.scene-line-palette-mobile-tab{display:flex;position:absolute;top:0;left:0;right:0;height:42px;align-items:center;justify-content:center;background:var(--panel);border:0;border-bottom:1px solid var(--border);color:var(--text);font-weight:bold;cursor:pointer;border-radius:14px 14px 0 0}.scene-line-palette-mobile-tab:after{content:'行パレット';}.scene-line-palette-mobile-tab{display:flex}.scene-line-palette-buttons{flex-direction:row}.scene-line-palette-buttons .btn{flex:1 1 42%}}
   .scene-line-palette-mobile-tab{display:none}
 
+
+  /* スマホ版：上部ナビゲーションを上から開閉 */
+  .mobile-top-nav-toggle { display:none; }
+  @media (max-width: 600px) {
+    #top-global-bar.mobile-top-nav {
+      position:fixed;
+      top:0; left:0; right:0;
+      z-index:10020;
+      max-height:82dvh;
+      overflow-y:auto;
+      transform:translateY(-105%);
+      transition:transform .24s ease;
+      padding-top:48px;
+      box-shadow:0 8px 24px rgba(0,0,0,.38);
+    }
+    #top-global-bar.mobile-top-nav.mobile-nav-open { transform:translateY(0); }
+    .mobile-top-nav-toggle {
+      display:block;
+      position:fixed;
+      z-index:10021;
+      top: max(7px, env(safe-area-inset-top));
+      right:10px;
+      padding:6px 12px;
+      border:1px solid var(--accent);
+      border-radius:0 0 9px 9px;
+      background:var(--panel-light);
+      color:var(--text);
+      font-size:.78rem;
+      font-weight:bold;
+      box-shadow:0 3px 12px rgba(0,0,0,.3);
+    }
+    #top-global-bar.mobile-top-nav .top-mode-row { align-items:flex-start; }
+    #top-global-bar.mobile-top-nav .top-mode-tabs,
+    #top-global-bar.mobile-top-nav .play-top-subnav { gap:6px; }
+    #top-global-bar.mobile-top-nav .mode-tab-btn,
+    #top-global-bar.mobile-top-nav .subtab-btn { flex:1 1 auto; min-width:calc(50% - 6px); }
+    body.mobile-story-fullscreen { overflow:hidden; }
+    body.mobile-story-fullscreen #top-global-bar,
+    body.mobile-story-fullscreen #mobile-top-nav-toggle,
+    body.mobile-story-fullscreen #right-fullbody-rail,
+    body.mobile-story-fullscreen #play-stage-game > .row,
+    body.mobile-story-fullscreen #play-log-drawer,
+    body.mobile-story-fullscreen #chapter-start-bar,
+    body.mobile-story-fullscreen main {
+      position:fixed;
+      inset:0;
+      z-index:10010;
+      width:100%; max-width:none;
+      height:100dvh;
+      overflow-y:auto;
+      margin:0;
+      padding:calc(48px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+      background:var(--bg);
+    }
+    body.mobile-story-fullscreen #view-play,
+    body.mobile-story-fullscreen #play-stage-game,
+    body.mobile-story-fullscreen #panel-story {
+      display:block !important;
+      width:100%;
+      margin:0;
+      padding:0;
+    }
+    body.mobile-story-fullscreen #stage-dialogue-box {
+      min-height:calc(100dvh - 160px);
+      display:flex;
+      align-items:center;
+      padding:16px 12px;
+    }
+    body.mobile-story-fullscreen #stage-dialogue-box .dialogue-content-layer { width:100%; }
+    body.mobile-story-fullscreen #stage-chat-stream { min-height:clamp(180px, 42dvh, 480px); }
+    body.mobile-story-fullscreen #stage-scene-image img,
+    body.mobile-story-fullscreen #stage-image-wrap img { max-height:32dvh; }
+    body.mobile-story-fullscreen .dialogue-controls-row { display:block; }
+    body.mobile-story-fullscreen .dialogue-nav-btns { display:block; width:100%; }
+    body.mobile-story-fullscreen #next-line-btn {
+      display:block;
+      width:100%;
+      min-height:48px;
+      margin-top:8px;
+      font-size:1rem;
+    }
+    body.mobile-story-fullscreen #stage-choices {
+      flex-direction:row;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-top:10px;
+    }
+    body.mobile-story-fullscreen #stage-choices .choice-btn {
+      flex:1 1 calc(50% - 8px);
+      width:auto;
+      min-width:0;
+      text-align:center;
+    }
+  }
+
+  /* スマホ横向き時はストーリー専用表示へ自動切り替え */
+  @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+    body.mobile-story-fullscreen { overflow:hidden; }
+    body.mobile-story-fullscreen #top-global-bar,
+    body.mobile-story-fullscreen #mobile-top-nav-toggle,
+    body.mobile-story-fullscreen #right-fullbody-rail,
+    body.mobile-story-fullscreen #play-stage-game > .row,
+    body.mobile-story-fullscreen #play-log-drawer,
+    body.mobile-story-fullscreen #chapter-start-bar { display:none !important; }
+    body.mobile-story-fullscreen main { position:fixed; inset:0; z-index:10010; width:100%; max-width:none; height:100dvh; overflow-y:auto; margin:0; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--bg); }
+    body.mobile-story-fullscreen #view-play,
+    body.mobile-story-fullscreen #play-stage-game,
+    body.mobile-story-fullscreen #panel-story { display:block !important; width:100%; margin:0; padding:0; }
+    body.mobile-story-fullscreen #stage-dialogue-box { min-height:calc(100dvh - 76px); display:flex; align-items:center; padding:8px 12px; }
+    body.mobile-story-fullscreen #stage-dialogue-box .dialogue-content-layer { width:100%; }
+    body.mobile-story-fullscreen #stage-chat-stream { min-height:clamp(100px, 34dvh, 260px); }
+    body.mobile-story-fullscreen #stage-scene-image img,
+    body.mobile-story-fullscreen #stage-image-wrap img { max-height:28dvh; }
+    body.mobile-story-fullscreen .dialogue-controls-row { display:block; }
+    body.mobile-story-fullscreen .dialogue-nav-btns { display:block; width:100%; }
+    body.mobile-story-fullscreen #next-line-btn { display:block; width:100%; min-height:42px; margin-top:6px; }
+    body.mobile-story-fullscreen #stage-choices { flex-direction:row; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    body.mobile-story-fullscreen #stage-choices .choice-btn { flex:1 1 calc(50% - 6px); width:auto; min-width:0; text-align:center; }
+  }
+
 </style>
 </head>
 <body>
@@ -2011,6 +2131,7 @@
     </div>
   </div>
 </header>
+<button type="button" id="mobile-top-nav-toggle" class="mobile-top-nav-toggle" onclick="toggleMobileTopNav()" aria-expanded="false" style="display:none;">メニュー</button>
 
 <!-- ==================== プレイ中 右余白のキャラ全身画像パネル ==================== -->
 <aside id="right-fullbody-rail" class="right-fullbody-rail" aria-label="探索者全身画像">
@@ -3749,6 +3870,215 @@ function redoEditorChange() {
   updateEditorHistoryButtons();
 }
 
+// ==================== シナリオ画像のIndexedDB保存 ====================
+const SCENARIO_IMAGE_DB_NAME = "scenario_player_images_v1";
+const SCENARIO_IMAGE_DB_VERSION = 1;
+const SCENARIO_IMAGE_STORE_NAME = "scenarioImages";
+let scenarioImageDBPromise = null;
+
+function openScenarioImageDB() {
+  if (!window.indexedDB) return Promise.reject(new Error("このブラウザではIndexedDBを利用できません。"));
+  if (scenarioImageDBPromise) return scenarioImageDBPromise;
+  scenarioImageDBPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(SCENARIO_IMAGE_DB_NAME, SCENARIO_IMAGE_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SCENARIO_IMAGE_STORE_NAME)) {
+        db.createObjectStore(SCENARIO_IMAGE_STORE_NAME, { keyPath: "workspaceId" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => { scenarioImageDBPromise = null; reject(request.error || new Error("IndexedDBを開けませんでした。")); };
+    request.onblocked = () => { scenarioImageDBPromise = null; reject(new Error("IndexedDBが別の処理によってブロックされています。")); };
+  });
+  return scenarioImageDBPromise;
+}
+
+function collectScenarioImagesForStorage(scenarioObj) {
+  const source = JSON.parse(JSON.stringify(scenarioObj || {}));
+  const images = {};
+  function walk(value, path) {
+    if (!value || typeof value !== "object") return;
+    Object.keys(value).forEach(key => {
+      const child = value[key];
+      const childPath = path.concat(String(key));
+      if (typeof child === "string" && /^data:image\//i.test(child)) {
+        images[JSON.stringify(childPath)] = child;
+        value[key] = "";
+      } else if (child && typeof child === "object") {
+        walk(child, childPath);
+      }
+    });
+  }
+  walk(source, []);
+  return { scenario: source, images };
+}
+
+function restoreScenarioImagesFromMap(scenarioObj, images) {
+  const restored = JSON.parse(JSON.stringify(scenarioObj || {}));
+  Object.entries(images || {}).forEach(([encodedPath, dataUrl]) => {
+    try {
+      const path = JSON.parse(encodedPath);
+      if (!Array.isArray(path) || !path.length) return;
+      let target = restored;
+      for (let i = 0; i < path.length - 1; i++) {
+        if (!target || typeof target !== "object") return;
+        target = target[path[i]];
+      }
+      if (target && typeof target === "object") target[path[path.length - 1]] = dataUrl;
+    } catch (e) {}
+  });
+  return restored;
+}
+
+async function saveScenarioImagesToIndexedDB(scenarioObj) {
+  const workspaceId = String((scenarioObj && scenarioObj.workspaceId) || "default");
+  const packed = collectScenarioImagesForStorage(scenarioObj);
+  let db;
+  try { db = await openScenarioImageDB(); }
+  catch (err) {
+    if (Object.keys(packed.images).length === 0) return packed.scenario;
+    throw err;
+  }
+  const existingRecord = await loadScenarioImagesFromIndexedDB(workspaceId).catch(() => null);
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(SCENARIO_IMAGE_STORE_NAME, "readwrite");
+    tx.objectStore(SCENARIO_IMAGE_STORE_NAME).put({ ...(existingRecord || {}), workspaceId, images: packed.images, auxiliaryImages: (existingRecord && existingRecord.auxiliaryImages) || {}, savedAt: Date.now() });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("画像データを保存できませんでした。"));
+    tx.onabort = () => reject(tx.error || new Error("画像データの保存が中断されました。"));
+  });
+  return packed.scenario;
+}
+
+async function loadScenarioImagesFromIndexedDB(workspaceId) {
+  const db = await openScenarioImageDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SCENARIO_IMAGE_STORE_NAME, "readonly");
+    const request = tx.objectStore(SCENARIO_IMAGE_STORE_NAME).get(String(workspaceId || "default"));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("画像データを読み込めませんでした。"));
+  });
+}
+
+async function deleteScenarioImagesFromIndexedDB(workspaceId) {
+  if (!workspaceId) return;
+  const db = await openScenarioImageDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(SCENARIO_IMAGE_STORE_NAME, "readwrite");
+    tx.objectStore(SCENARIO_IMAGE_STORE_NAME).delete(String(workspaceId));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("旧画像データを削除できませんでした。"));
+    tx.onabort = () => reject(tx.error || new Error("旧画像データの削除が中断されました。"));
+  });
+}
+
+// ==================== ワークスペース内の全画像（キャラクター等）IndexedDB管理 ====================
+const AUX_IMAGE_STORAGE_KEYS = [
+  "async_rp_chara_v1",
+  "async_rp_saved_charas_v1",
+  "async_rp_other_charas_v1",
+  "async_rp_personal_events_v1"
+];
+let auxiliaryImageSaveQueue = Promise.resolve();
+
+async function saveAuxiliaryImagePayload(workspaceId, storageKey, value) {
+  const packed = collectScenarioImagesForStorage(value);
+  const db = await openScenarioImageDB();
+  const existing = await loadScenarioImagesFromIndexedDB(workspaceId).catch(() => null);
+  const auxiliaryImages = { ...((existing && existing.auxiliaryImages) || {}) };
+  auxiliaryImages[storageKey] = packed.images;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(SCENARIO_IMAGE_STORE_NAME, "readwrite");
+    tx.objectStore(SCENARIO_IMAGE_STORE_NAME).put({ ...(existing || {}), workspaceId, images: (existing && existing.images) || {}, auxiliaryImages, savedAt: Date.now() });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error("キャラクター画像を保存できませんでした。"));
+    tx.onabort = () => reject(tx.error || new Error("キャラクター画像の保存が中断されました。"));
+  });
+  const localKey = workspaceStorageKey(storageKey);
+  if (!safeStorageSetItem(localKey, JSON.stringify(packed.scenario))) {
+    throw new Error("画像を除いたデータを保存できませんでした。");
+  }
+}
+
+function queueAuxiliaryImageSave(storageKey, value) {
+  const snapshot = JSON.parse(JSON.stringify(value));
+  const workspaceId = String((currentScenario && currentScenario.workspaceId) || "default");
+  auxiliaryImageSaveQueue = auxiliaryImageSaveQueue.catch(() => false).then(() =>
+    saveAuxiliaryImagePayload(workspaceId, storageKey, snapshot)
+  ).catch(err => {
+    console.warn("キャラクター等の画像保存に失敗しました。元データを保持します。", err);
+    // IDB保存に失敗した場合は、画像入りデータをlocalStorageへ残す。
+    safeStorageSetItem(workspaceStorageKey(storageKey), JSON.stringify(snapshot));
+    return false;
+  });
+  return true;
+}
+
+async function migrateAndRestoreAuxiliaryImagesForWorkspace() {
+  const workspaceId = String((currentScenario && currentScenario.workspaceId) || "default");
+  const record = await loadScenarioImagesFromIndexedDB(workspaceId).catch(() => null);
+  const aux = (record && record.auxiliaryImages) || {};
+  for (const storageKey of AUX_IMAGE_STORAGE_KEYS) {
+    const scopedKey = workspaceStorageKey(storageKey);
+    let raw = localStorage.getItem(scopedKey);
+    let fromLegacyGlobal = false;
+    if (!raw) {
+      raw = localStorage.getItem(storageKey);
+      fromLegacyGlobal = !!raw;
+    }
+    if (!raw) continue;
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { continue; }
+    const packed = collectScenarioImagesForStorage(parsed);
+    const hasLegacyImages = Object.keys(packed.images).length > 0;
+    if (hasLegacyImages) {
+      // 既存のIndexedDB画像に不足分だけを加え、保存成功後にlocalStorageを整理する。
+      const merged = { ...(aux[storageKey] || {}), ...packed.images };
+      const db = await openScenarioImageDB();
+      const latest = await loadScenarioImagesFromIndexedDB(workspaceId).catch(() => null);
+      const nextAux = { ...((latest && latest.auxiliaryImages) || {}), [storageKey]: merged };
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(SCENARIO_IMAGE_STORE_NAME, "readwrite");
+        tx.objectStore(SCENARIO_IMAGE_STORE_NAME).put({ ...(latest || {}), workspaceId, images: (latest && latest.images) || {}, auxiliaryImages: nextAux, savedAt: Date.now() });
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("旧画像の移行に失敗しました。"));
+        tx.onabort = () => reject(tx.error || new Error("旧画像の移行が中断されました。"));
+      });
+      if (!safeStorageSetItem(scopedKey, JSON.stringify(packed.scenario))) throw new Error("移行後データの保存に失敗しました。");
+      if (fromLegacyGlobal) { try { localStorage.removeItem(storageKey); } catch (e) {} }
+    }
+    const storedMap = ((await loadScenarioImagesFromIndexedDB(workspaceId).catch(() => null)) || {}).auxiliaryImages || {};
+    if (storedMap[storageKey]) {
+      const restored = restoreScenarioImagesFromMap(parsed, storedMap[storageKey]);
+      // 実行中のデータを復元し、localStorageには画像を戻さない。
+      if (storageKey === "async_rp_chara_v1") charaData = { ...charaData, ...restored };
+      else if (storageKey === "async_rp_saved_charas_v1" && Array.isArray(restored)) savedCharacters = restored;
+      else if (storageKey === "async_rp_other_charas_v1" && Array.isArray(restored)) otherCharacters = restored;
+      else if (storageKey === "async_rp_personal_events_v1" && Array.isArray(restored)) personalEvents = restored;
+    }
+  }
+}
+
+async function prepareScenarioImagesForActivation(scenarioObj) {
+  const workspaceId = String((scenarioObj && scenarioObj.workspaceId) || "default");
+  const packed = collectScenarioImagesForStorage(scenarioObj);
+  const hasLegacyImages = Object.keys(packed.images).length > 0;
+  if (hasLegacyImages) {
+    // 旧JSON・旧下書きのBase64画像を先にIndexedDBへ移行する。
+    await saveScenarioImagesToIndexedDB(scenarioObj);
+    return normalizeScenario(scenarioObj);
+  }
+  try {
+    const stored = await loadScenarioImagesFromIndexedDB(workspaceId);
+    if (!stored || !stored.images) return normalizeScenario(scenarioObj);
+    return normalizeScenario(restoreScenarioImagesFromMap(scenarioObj, stored.images));
+  } catch (err) {
+    console.warn("IndexedDB画像を復元できませんでした。シナリオ本文は読み込みます。", err);
+    return normalizeScenario(scenarioObj);
+  }
+}
+
 // ==================== ローカル下書き保存（エディタ用） ====================
 function showEditorDraftStatus(msg) {
   const el = document.getElementById("editor-draft-status");
@@ -3756,26 +4086,33 @@ function showEditorDraftStatus(msg) {
   el.textContent = msg || "";
 }
 
+let scenarioDraftSaveQueue = Promise.resolve();
 function saveEditorDraftNow() {
-  try {
-    safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, currentScenario.workspaceId || "default");
-    const payload = {
-      savedAt: new Date().toISOString(),
-      scenario: currentScenario
-    };
-    const ok = safeStorageSetItem(`${EDITOR_DRAFT_STORAGE_KEY}_${encodeURIComponent(currentScenario.workspaceId || "default")}`, JSON.stringify(payload));
-    if (ok) {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      const ss = String(now.getSeconds()).padStart(2, "0");
-      showEditorDraftStatus(`自動下書き保存済み（${hh}:${mm}:${ss}）`);
+  const scenarioSnapshot = JSON.parse(JSON.stringify(currentScenario || {}));
+  const workspaceId = String(scenarioSnapshot.workspaceId || "default");
+  const saveTask = async () => {
+    try {
+      const scenarioWithoutImages = await saveScenarioImagesToIndexedDB(scenarioSnapshot);
+      const payload = { savedAt: new Date().toISOString(), scenario: scenarioWithoutImages };
+      const ok = safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, workspaceId) &&
+        safeStorageSetItem(`${EDITOR_DRAFT_STORAGE_KEY}_${encodeURIComponent(workspaceId)}`, JSON.stringify(payload));
+      if (ok) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        showEditorDraftStatus(`自動下書き保存済み（${hh}:${mm}:${ss}）`);
+      }
+      return ok;
+    } catch (e) {
+      console.warn("エディタ下書き／画像の保存に失敗しました", e);
+      showEditorDraftStatus("画像の保存に失敗しました。元データは保持されています");
+      return false;
     }
-  } catch (e) {
-    console.warn("エディタ下書きの保存に失敗しました", e);
-  }
+  };
+  scenarioDraftSaveQueue = scenarioDraftSaveQueue.catch(() => false).then(saveTask);
+  return scenarioDraftSaveQueue;
 }
-
 function scheduleEditorDraftSave() {
   commitEditorHistoryChange();
   if (editorDraftSaveTimer) clearTimeout(editorDraftSaveTimer);
@@ -3784,23 +4121,43 @@ function scheduleEditorDraftSave() {
   }, 400);
 }
 
-function loadEditorDraftIfAvailable() {
+async function loadEditorDraftIfAvailable() {
   try {
     const activeId = localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY);
     if (activeId) currentScenario.workspaceId = activeId;
     const draftKey = `${EDITOR_DRAFT_STORAGE_KEY}_${encodeURIComponent(currentScenario.workspaceId || "default")}`;
-    const raw = localStorage.getItem(draftKey) || localStorage.getItem(EDITOR_DRAFT_STORAGE_KEY);
+    const workspaceRaw = localStorage.getItem(draftKey);
+    const raw = workspaceRaw || localStorage.getItem(EDITOR_DRAFT_STORAGE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
     if (parsed && parsed.scenario && Array.isArray(parsed.scenario.scenes)) {
-      currentScenario = normalizeScenario(parsed.scenario);
+      // 旧形式の画像入り下書きはIndexedDBへ移し、以後localStorageには画像を残さない。
+      try {
+        currentScenario = await prepareScenarioImagesForActivation(parsed.scenario);
+      } catch (migrationError) {
+        // 移行に失敗しても旧下書きの画像をメモリ上で使えるようにし、元データは変更しない。
+        console.warn("画像の自動移行に失敗しました。旧下書きから読み込みます。", migrationError);
+        currentScenario = normalizeScenario(parsed.scenario);
+        showEditorDraftStatus("画像の移行に失敗しました。旧データを保持して読み込みました");
+      }
+      const packed = collectScenarioImagesForStorage(currentScenario);
+      if (Object.keys(packed.images).length) {
+        const saved = await saveScenarioImagesToIndexedDB(currentScenario);
+        parsed.scenario = saved;
+        const migratedOk = safeStorageSetItem(draftKey, JSON.stringify(parsed));
+        if (migratedOk && !workspaceRaw) {
+          try { localStorage.removeItem(EDITOR_DRAFT_STORAGE_KEY); } catch (e) {}
+        }
+      }
       if (!currentScenario.chapters.some(c => c.id === activeEditorChapterId)) {
         activeEditorChapterId = currentScenario.chapters[0].id;
       }
       showEditorDraftStatus("前回の下書きを復元しました");
       return true;
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn("下書き／画像の復元に失敗しました", e);
+  }
   return false;
 }
 
@@ -4677,7 +5034,7 @@ function closeImageModal(event) {
 }
 
 // ==================== 初期化＆ナビゲーション制御 ====================
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
   try {
     const pref = localStorage.getItem("async_rp_show_fullbody_v1");
     if (pref === "0") showFullbodyRail = false;
@@ -4691,13 +5048,21 @@ window.addEventListener("DOMContentLoaded", () => {
   const storyChk = document.getElementById("spoiler-chapter-tag-toggle");
   if (storyChk) storyChk.checked = includeSpoilerChapterTag;
 
-  loadEditorDraftIfAvailable();
+  await loadEditorDraftIfAvailable();
   loadCharaFromStorage();
+  try { await migrateAndRestoreAuxiliaryImagesForWorkspace(); }
+  catch (err) { console.warn("キャラクター等の画像移行を延期しました。次回読み込み時に再試行します。", err); }
   syncCharaForm();
   renderEditor();
   startScenario(currentScenario, false, true);
   switchTab("home");
+  const topBar = document.getElementById("top-global-bar");
+  if (topBar) topBar.classList.add("mobile-top-nav");
+  syncMobileOrientationLayout();
 });
+
+window.addEventListener("resize", syncMobileOrientationLayout);
+window.addEventListener("orientationchange", syncMobileOrientationLayout);
 
 function isDistributionLocked() {
   return !!(currentScenario && currentScenario.distributionLocked);
@@ -4781,7 +5146,41 @@ function updateTopbarAndRailVisibility() {
   }
 }
 
+function isMobileStoryLayout() {
+  return !!(window.matchMedia && (window.matchMedia("(max-width: 600px)").matches || window.matchMedia("(pointer: coarse) and (max-width: 900px)").matches));
+}
+function syncMobileOrientationLayout() {
+  const isLandscapeMobile = !!(window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 600px) and (pointer: coarse)").matches);
+  const shouldShowStoryOnly = isLandscapeMobile && activeTabName === "play" && activePlayStage === "game" && activePlaySubtab === "story";
+  document.body.classList.toggle("mobile-story-fullscreen", shouldShowStoryOnly);
+  if (shouldShowStoryOnly) {
+    const bar = document.getElementById("top-global-bar");
+    if (bar) bar.classList.remove("mobile-nav-open");
+  }
+  syncMobileTopNavToggle();
+}
+function syncMobileTopNavToggle() {
+  const bar = document.getElementById("top-global-bar");
+  const toggle = document.getElementById("mobile-top-nav-toggle");
+  if (!bar || !toggle) return;
+  const visible = isMobileStoryLayout() && getComputedStyle(bar).display !== "none" && !document.body.classList.contains("mobile-story-fullscreen");
+  toggle.style.display = visible ? "block" : "none";
+  toggle.setAttribute("aria-expanded", bar.classList.contains("mobile-nav-open") ? "true" : "false");
+}
+function toggleMobileTopNav() {
+  const bar = document.getElementById("top-global-bar");
+  if (!bar || !isMobileStoryLayout()) return;
+  bar.classList.toggle("mobile-nav-open");
+  syncMobileTopNavToggle();
+}
+function closeMobileTopNav() {
+  const bar = document.getElementById("top-global-bar");
+  if (bar) bar.classList.remove("mobile-nav-open");
+  syncMobileTopNavToggle();
+}
 function switchTab(tabName) {
+  closeMobileTopNav();
+  if (tabName !== "play") document.body.classList.remove("mobile-story-fullscreen");
   if (isDistributionLocked() && tabName === "editor") {
     alert("このシナリオは配布用のため、シナリオ編集はできません。新規シナリオを作成すると編集できます。");
     return;
@@ -4828,6 +5227,7 @@ function switchTab(tabName) {
 
   updateTopbarAndRailVisibility();
   updateEditorStoryLayoutWidth();
+  syncMobileOrientationLayout();
 }
 
 function openScenarioEditor() {
@@ -4840,6 +5240,7 @@ function openScenarioEditor() {
 
 function createNewScenario() {
   if (!confirm("新しいシナリオを作成しますか？\n現在のシナリオとキャラクターは別々に保存され、内容は引き継がれません。")) return;
+  const previousWorkspaceId = String((currentScenario && currentScenario.workspaceId) || "");
 
   const fresh = JSON.parse(JSON.stringify(SAMPLE_SCENARIO));
   fresh.workspaceId = "ws_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
@@ -4913,6 +5314,7 @@ function openSavedCharacterSelect() {
 
 function setPlayStage(stageName) {
   activePlayStage = stageName;
+  if (stageName !== "game") document.body.classList.remove("mobile-story-fullscreen");
   ["entry", "create-chara", "select-chara", "game"].forEach(st => {
     const el = document.getElementById("play-stage-" + st);
     if (el) el.classList.toggle("active", st === stageName);
@@ -4940,10 +5342,13 @@ function setPlayStage(stageName) {
   }
 
   updateTopbarAndRailVisibility();
+  syncMobileOrientationLayout();
 }
 
 function switchPlaySubtab(subName) {
+  closeMobileTopNav();
   activePlaySubtab = subName;
+  if (subName !== "story") document.body.classList.remove("mobile-story-fullscreen");
   ["detail", "story", "map", "event", "glossary", "qa", "relation", "exchange"].forEach(k => {
     const btn = document.getElementById("subtab-" + k);
     const panel = document.getElementById("panel-" + k);
@@ -4962,6 +5367,7 @@ function switchPlaySubtab(subName) {
   if (subName === "qa") renderQATab();
   if (subName === "relation") renderRelationTab();
   if (subName === "exchange") renderExchangeTab();
+  syncMobileOrientationLayout();
 }
 
 function switchEditorSubtab(subName) {
@@ -5186,8 +5592,8 @@ function upsertSavedCharacterSlot(cData) {
 }
 
 function persistCharaAndSlots() {
-  safeStorageSetItem(workspaceStorageKey("async_rp_chara_v1"), JSON.stringify(charaData));
-  safeStorageSetItem(workspaceStorageKey("async_rp_saved_charas_v1"), JSON.stringify(savedCharacters));
+  queueAuxiliaryImageSave("async_rp_chara_v1", charaData);
+  queueAuxiliaryImageSave("async_rp_saved_charas_v1", savedCharacters);
 }
 
 function getCharaProgressKey(charaId) {
@@ -5364,7 +5770,7 @@ function normalizePersonalEvent(ev, idx) {
 }
 
 function savePersonalEventsToStorage() {
-  return safeStorageSetItem(workspaceStorageKey("async_rp_personal_events_v1"), JSON.stringify(personalEvents));
+  return queueAuxiliaryImageSave("async_rp_personal_events_v1", personalEvents);
 }
 
 function loadCharaFromStorage() {
@@ -5577,7 +5983,7 @@ function normalizeGuestCharacter(c) {
 }
 
 function saveOtherCharactersToStorage() {
-  return safeStorageSetItem(workspaceStorageKey("async_rp_other_charas_v1"), JSON.stringify(otherCharacters));
+  return queueAuxiliaryImageSave("async_rp_other_charas_v1", otherCharacters);
 }
 
 function renderCustomFieldsInCharaForm() {
@@ -11434,7 +11840,7 @@ function importScenarioJSON(event, preserveProgress = true) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       const data = JSON.parse(e.target.result);
       if (!data.scenes || !Array.isArray(data.scenes)) {
@@ -11443,14 +11849,42 @@ function importScenarioJSON(event, preserveProgress = true) {
       }
       const cleanedData = removeLegacyAudioFields(data);
       const normalized = normalizeScenario(cleanedData);
+      const previousWorkspaceId = String((currentScenario && currentScenario.workspaceId) || "");
+      const nextWorkspaceId = String(normalized.workspaceId || "default");
+      const nextDraftKey = `${EDITOR_DRAFT_STORAGE_KEY}_${encodeURIComponent(nextWorkspaceId)}`;
+      const previousNextDraftRaw = localStorage.getItem(nextDraftKey);
+      const previousImageRecord = nextWorkspaceId === previousWorkspaceId
+        ? await loadScenarioImagesFromIndexedDB(nextWorkspaceId)
+        : null;
+      const scenarioWithoutImages = await saveScenarioImagesToIndexedDB(normalized);
+      const stagedDraft = JSON.stringify({ savedAt: new Date().toISOString(), scenario: scenarioWithoutImages });
+      const draftOk = safeStorageSetItem(nextDraftKey, stagedDraft);
+      const activeOk = draftOk && safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, nextWorkspaceId);
+      if (!activeOk) {
+        try {
+          const db = await openScenarioImageDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(SCENARIO_IMAGE_STORE_NAME, "readwrite");
+            if (nextWorkspaceId === previousWorkspaceId && previousImageRecord) {
+              tx.objectStore(SCENARIO_IMAGE_STORE_NAME).put(previousImageRecord);
+            } else {
+              tx.objectStore(SCENARIO_IMAGE_STORE_NAME).delete(nextWorkspaceId);
+            }
+            tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+          });
+        } catch (rollbackError) { console.warn("画像保存のロールバックに失敗しました", rollbackError); }
+        if (previousNextDraftRaw !== null) safeStorageSetItem(nextDraftKey, previousNextDraftRaw);
+        else { try { localStorage.removeItem(nextDraftKey); } catch (e) {} }
+        throw new Error("シナリオ画像または下書きを保存できませんでした。");
+      }
       currentScenario = normalized;
-      safeStorageSetItem(ACTIVE_WORKSPACE_STORAGE_KEY, currentScenario.workspaceId);
       charaData = { id: "chara_default_01", name: "", gender: "男性", age: "18歳", height: "", firstPerson: "私", secondPerson: "あなた", thirdPerson: "あの人", profile: "", stats: {}, statsLocked: false, statAppliedEvents: [], statScenarioKey: "", currentHP: 100, hpAppliedEvents: [], hpScenarioKey: "", customValues: {}, lockedCustomFields: {}, fullbodyImage: "", expressions: DEFAULT_EXPR_DEFS.map(d => ({ ...d })), appearances: null, activeAppearanceId: "appearance_normal", mapAppearanceId: "appearance_normal", exportProfile: { desiredSpots: [], mapComments: [] } };
       savedCharacters = []; otherCharacters = []; personalEvents = [];
       loadCharaFromStorage();
+      try { await migrateAndRestoreAuxiliaryImagesForWorkspace(); }
+      catch (migrationError) { console.warn("キャラクター等の画像移行を延期しました。", migrationError); }
       activeEditorChapterId = currentScenario.chapters[0].id;
       focusedEditorSceneIdx = null;
-      saveEditorDraftNow();
       renderEditor();
 
       const shouldJumpToPlay = !preserveProgress;
