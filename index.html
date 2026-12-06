@@ -2017,10 +2017,14 @@
   }
 
   /* スマホ横向き時はストーリーのプレビュー領域だけを画面いっぱいに表示 */
-  @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  @media (orientation: landscape) and (max-height: 700px) {
     body.mobile-story-fullscreen {
-      overflow: hidden;
+      overflow: hidden !important;
       overscroll-behavior: none;
+    }
+    body.mobile-story-fullscreen #top-global-bar,
+    body.mobile-story-fullscreen #mobile-top-nav-toggle {
+      display: none !important;
     }
     body.mobile-story-fullscreen #panel-story {
       position: fixed !important;
@@ -2031,7 +2035,9 @@
       gap: 8px;
       box-sizing: border-box;
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
+      max-height: 100vh;
       max-height: 100dvh;
       margin: 0;
       padding: max(6px, env(safe-area-inset-top)) 12px max(6px, env(safe-area-inset-bottom));
@@ -5098,8 +5104,11 @@ window.addEventListener("DOMContentLoaded", async () => {
   syncMobileOrientationLayout();
 });
 
-window.addEventListener("resize", syncMobileOrientationLayout);
-window.addEventListener("orientationchange", syncMobileOrientationLayout);
+window.addEventListener("resize", () => requestAnimationFrame(syncMobileOrientationLayout));
+window.addEventListener("orientationchange", () => requestAnimationFrame(syncMobileOrientationLayout));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", () => requestAnimationFrame(syncMobileOrientationLayout));
+}
 
 function isDistributionLocked() {
   return !!(currentScenario && currentScenario.distributionLocked);
@@ -5187,8 +5196,10 @@ function isMobileStoryLayout() {
   return !!(window.matchMedia && (window.matchMedia("(max-width: 600px)").matches || window.matchMedia("(pointer: coarse) and (max-width: 900px)").matches));
 }
 function syncMobileOrientationLayout() {
-  const isLandscapeMobile = !!(window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 600px) and (pointer: coarse)").matches);
-  const shouldShowStoryOnly = isLandscapeMobile && activeTabName === "play" && activePlayStage === "game" && activePlaySubtab === "story";
+  // iOS Safariではpointer: coarseの判定やorientationchange直後の値が
+  // 端末・表示状態によって不安定なことがあるため、画面の向きと高さで判定する。
+  const isLandscapeSmallViewport = !!(window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 700px)").matches);
+  const shouldShowStoryOnly = isLandscapeSmallViewport && activeTabName === "play" && activePlayStage === "game" && activePlaySubtab === "story";
   document.body.classList.toggle("mobile-story-fullscreen", shouldShowStoryOnly);
   if (shouldShowStoryOnly) {
     const bar = document.getElementById("top-global-bar");
