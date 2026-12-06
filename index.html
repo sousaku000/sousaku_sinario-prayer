@@ -2016,8 +2016,32 @@
     #top-global-bar.mobile-top-nav .subtab-btn { flex:1 1 auto; min-width:calc(50% - 6px); }
   }
 
-  /* スマホ横向き時はストーリーのプレビュー領域だけを画面いっぱいに表示 */
-  @media (orientation: landscape) and (max-height: 900px) {
+  /* スマホでボタン操作したとき、ストーリープレビューだけを全画面表示 */
+  @media (max-width: 1200px), (pointer: coarse) {
+    #story-fullscreen-toggle {
+      display: inline-flex;
+      align-self: flex-end;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      margin: 0 0 6px auto;
+      padding: 7px 12px;
+      border: 1px solid var(--accent);
+      border-radius: 9px;
+      background: var(--panel-light);
+      color: var(--text);
+      font-size: .82rem;
+      font-weight: bold;
+      touch-action: manipulation;
+      z-index: 10050;
+    }
+    body.mobile-story-fullscreen #story-fullscreen-toggle {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      margin: 0;
+      box-shadow: 0 2px 10px rgba(0,0,0,.35);
+    }
     body.mobile-story-fullscreen {
       overflow: hidden !important;
       overscroll-behavior: none;
@@ -2500,6 +2524,7 @@
 
           <!-- サブタブ1：メインストーリー -->
           <div id="panel-story" class="play-panel active">
+            <button type="button" id="story-fullscreen-toggle" onclick="toggleStoryFullscreen()" aria-pressed="false">⛶ 全画面表示</button>
             <!-- ストーリー見返しボタン -->
             <div id="chapter-start-bar" class="chapter-start-bar"></div>
 
@@ -5195,24 +5220,39 @@ function updateTopbarAndRailVisibility() {
 }
 
 function isMobileStoryLayout() {
-  return !!(window.matchMedia && (window.matchMedia("(max-width: 600px)").matches || window.matchMedia("(pointer: coarse) and (max-width: 900px)").matches));
+  return !!(window.matchMedia && (window.matchMedia("(max-width: 600px)").matches || window.matchMedia("(pointer: coarse)").matches));
 }
-function syncMobileOrientationLayout() {
-  // iOS Safariではorientationchange直後にmatchMediaや内部状態が
-  // 更新前の値を返す場合があるため、実際の表示領域と表示中のDOMも併用する。
-  const viewportWidth = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0);
-  const viewportHeight = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
-  const isLandscapeSmallViewport = viewportWidth > viewportHeight && viewportWidth <= 1200 && viewportHeight <= 900;
+function isStoryFullscreenContext() {
   const playView = document.getElementById("view-play");
   const gameStage = document.getElementById("play-stage-game");
   const storyPanel = document.getElementById("panel-story");
-  const isPlayViewVisible = !!(playView && playView.classList.contains("active"));
-  const isGameStageVisible = !!(gameStage && gameStage.classList.contains("active"));
-  const isStoryPanelVisible = !!(storyPanel && storyPanel.classList.contains("active"));
-  const shouldShowStoryOnly = isLandscapeSmallViewport && isPlayViewVisible && isGameStageVisible && isStoryPanelVisible;
-
-  document.body.classList.toggle("mobile-story-fullscreen", shouldShowStoryOnly);
-  if (shouldShowStoryOnly) {
+  return !!(playView && playView.classList.contains("active") &&
+    gameStage && gameStage.classList.contains("active") &&
+    storyPanel && storyPanel.classList.contains("active"));
+}
+function toggleStoryFullscreen() {
+  if (!isMobileStoryLayout() || !isStoryFullscreenContext()) return;
+  const next = !document.body.classList.contains("mobile-story-fullscreen");
+  document.body.classList.toggle("mobile-story-fullscreen", next);
+  const bar = document.getElementById("top-global-bar");
+  if (next && bar) bar.classList.remove("mobile-nav-open");
+  syncMobileOrientationLayout();
+}
+function syncMobileOrientationLayout() {
+  // 全画面化は自動判定せず、ユーザーがボタンを押した状態を維持する。
+  // ただしプレイ画面・ゲーム・ストーリー以外へ移動した場合は解除する。
+  const active = document.body.classList.contains("mobile-story-fullscreen");
+  if (active && (!isMobileStoryLayout() || !isStoryFullscreenContext())) {
+    document.body.classList.remove("mobile-story-fullscreen");
+  }
+  const button = document.getElementById("story-fullscreen-toggle");
+  const isFullscreen = document.body.classList.contains("mobile-story-fullscreen");
+  if (button) {
+    button.textContent = isFullscreen ? "⤢ 全画面を終了" : "⛶ 全画面表示";
+    button.setAttribute("aria-pressed", isFullscreen ? "true" : "false");
+    button.style.display = isMobileStoryLayout() && isStoryFullscreenContext() ? "inline-flex" : "none";
+  }
+  if (isFullscreen) {
     const bar = document.getElementById("top-global-bar");
     if (bar) bar.classList.remove("mobile-nav-open");
   }
