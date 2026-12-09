@@ -1811,6 +1811,10 @@
   .branch-map-edge.fail { stroke:#e47b8b; stroke-dasharray:6 4; }
   .branch-map-edge-label { font-size:11px; fill:#e4e9f8; paint-order:stroke; stroke:#111827; stroke-width:4px; stroke-linejoin:round; text-anchor:middle; }
   .branch-map-node { position:absolute; width:210px; min-height:82px; box-sizing:border-box; padding:10px 12px; border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:10px; background:linear-gradient(145deg,#242c40,#171d2b); color:#f4f6ff; box-shadow:0 5px 16px rgba(0,0,0,.28); text-align:left; cursor:pointer; transition:border-color .15s,transform .15s,box-shadow .15s; }
+  .branch-map-node { height:110px; overflow:hidden; }
+  .branch-map-node-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .branch-map-node.is-current { border:2px solid #e2b95e; box-shadow:0 0 0 2px rgba(226,185,94,.25); }
+  .branch-map-current-label, .branch-map-external { display:block; font-size:.68rem; color:#f0d58c; }
   .branch-map-node:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,0,0,.4); }
   .branch-map-node.is-start { border-left-color:#54c993; }
   .branch-map-node.is-ending { border-left-color:#e2b95e; }
@@ -1824,7 +1828,7 @@
   .branch-map-legend i { display:inline-block; width:18px; height:3px; border-radius:3px; background:#8497c7; }
   .branch-map-legend i.role { background:#52c5a5; }
   .branch-map-legend i.fail { background:#e47b8b; }
-  @media(max-width:650px) { .branch-map-header { padding:9px 10px; } .branch-map-viewport { padding:10px; } .branch-map-node { width:185px; } }
+  @media(max-width:650px) { .branch-map-header { padding:9px 10px; } .branch-map-viewport { padding:10px; } .branch-map-node { width:210px; } }
 
   /* シナリオ編集モード切替・ビジュアル編集 */
   .scene-edit-mode-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin:10px 0; padding:10px; background:var(--panel-light); border:1px solid var(--border); border-radius:10px; }
@@ -2139,23 +2143,25 @@
   }
 
 
-  #chapter-start-notice-overlay {
-    position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center;
-    padding: 20px; background: rgba(10, 8, 18, .76); box-sizing: border-box;
+  #chapter-start-notice-overlay, #scene-move-overlay {
+    position: fixed; inset: 0; z-index: 100500; display: none; align-items: center; justify-content: center;
+    padding: 18px; background: rgba(10,12,24,.72);
   }
-  #chapter-start-notice-overlay .chapter-start-notice-card {
-    width: min(100%, 420px); padding: 24px 22px; border: 1px solid var(--border); border-radius: 16px;
-    background: var(--panel); color: var(--text); text-align: center; box-shadow: 0 18px 60px rgba(0,0,0,.42);
+  #scene-move-overlay { display: flex; }
+  #chapter-start-notice-overlay .chapter-start-notice-card,
+  #scene-move-overlay .chapter-start-notice-card {
+    width: min(440px,100%); max-height: 85vh; overflow: auto;
+    background: var(--panel,#24243a); color: var(--text,#fff); border: 1px solid var(--border,#686080);
+    border-radius: 16px; padding: 22px; box-shadow: 0 16px 48px rgba(0,0,0,.4); text-align: center;
   }
-  #chapter-start-notice-overlay .chapter-start-notice-heading {
-    color: var(--muted); font-size: .82rem; font-weight: 700; letter-spacing: .08em;
-  }
-  #chapter-start-notice-overlay h2 { margin: 14px 0 10px; font-size: 1.45rem; }
-  #chapter-start-notice-overlay p { margin: 0 0 22px; color: var(--text); }
-  #chapter-start-notice-overlay .chapter-start-notice-actions {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
-  }
-  #chapter-start-notice-overlay .chapter-start-notice-actions button { min-width: 140px; }
+  #chapter-start-notice-overlay .chapter-start-notice-heading,
+  #scene-move-overlay h2 { font-size: 1.08rem; font-weight: 700; margin: 0 0 12px; }
+  #chapter-start-notice-overlay h2 { font-size: 1rem; font-weight: 600; margin: 0 0 12px; }
+  #chapter-start-notice-overlay p, #scene-move-overlay p { line-height: 1.7; margin: 0 0 20px; }
+  #chapter-start-notice-overlay .chapter-start-notice-actions,
+  #scene-move-overlay .chapter-start-notice-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #chapter-start-notice-overlay .chapter-start-notice-actions .btn-sub,
+  #scene-move-overlay .chapter-start-notice-actions .btn-sub { order: -1; }
 </style>
 </head>
 <body>
@@ -2508,7 +2514,7 @@
                 <div class="play-log-section-heading"><strong>冒険の記録（Xシェア用ログ・タグ自動付与）</strong><button type="button" class="btn btn-sub" style="padding:3px 7px;font-size:.72rem;" onclick="togglePlayLogSection('adventure')" id="play-log-toggle-adventure">非表示にする</button></div>
                 <div class="play-log-section-body" id="play-log-body-adventure">
                   <div id="ending-box" style="display:block;margin-top:0;">
-                    <div class="result-log" id="result-log-text">結末に到達すると、冒険の記録がここに表示されます。</div>
+                    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><select id="adventure-kind" aria-label="記録の種類" onchange="renderAdventureRecords(true)"><option value="scene">シーン</option><option value="chapter">章</option></select><select id="adventure-select" aria-label="過去の記録" onchange="renderAdventureRecords()" style="max-width:100%"></select></div><div class="result-log" id="result-log-text">章を完了するか結末に到達すると、冒険の記録がここに表示されます。</div>
                     <button type="button" class="btn btn-block" style="margin-top:8px;" onclick="copyResultLog()">ログをコピーする</button>
                   </div>
                 </div>
@@ -3260,6 +3266,58 @@ const storyLineState = {
 };
 const mainStoryLogs = [];
 let storyTextLogs = [];
+let adventureRecords = [];
+let adventureToastTimer;
+function adventureTags(record) {
+  const tags = [getFormattedXTags()];
+  if (includeSpoilerChapterTag) tags.push(`#${sanitizeHashtagPart(currentScenario.title || "シナリオ")}_${sanitizeHashtagPart(record.chapterTitle || "章")}`);
+  return tags.filter(Boolean).join(" ");
+}
+function storeAdventureRecord(scene, chapterDone = false, notify = true) {
+  if (!scene || isStoryReviewMode) return;
+  const chapter = getChapterById(scene.chapterId);
+  const chapterTitle = chapter ? chapter.title : "章未設定";
+  const put = (kind, id, label, scenes) => {
+    const notes = scenes.flatMap(sc => getSceneActionList(sc.id).filter(x => String(x.text || "").trim()).map(x => `【${formatText(sc.location || sc.id)}】${x.text}`));
+    const body = [`【${currentScenario.title}】`, `探索者：${charaData.name}`, `${chapterTitle} / ${label}`, isStatsEnabled() ? `能力値：${formatStatsSummary(charaData.stats)}` : "", isHPEnabled() ? `現在HP：${Number(charaData.currentHP) || 0}` : "", "", "＜自分の行動・セリフ＞", ... (notes.length ? notes : ["（記録なし）"])].filter((x,i) => x || i === 5).join("\n");
+    const key = kind + ':' + id;
+    const rec = {key, kind, chapterTitle, label: chapterTitle + ' / ' + label, body, sceneId: scene.id};
+    const idx = adventureRecords.findIndex(r => r.key === key);
+    if (idx >= 0) adventureRecords.splice(idx,1);
+    adventureRecords.push(rec);
+  };
+  put('scene',scene.id,formatText(scene.location || scene.id),[scene]);
+  if (chapterDone) put('chapter',scene.chapterId,scene.endingTitle || '章完了',currentScenario.scenes.filter(sc => sc.chapterId === scene.chapterId));
+  const mode = document.getElementById('adventure-kind');
+  if (mode) mode.value = chapterDone ? 'chapter' : 'scene';
+  renderAdventureRecords(true);
+  const saved = saveStoryProgressForChara(charaData.id);
+  if (notify) showAdventureToast(saved ? (chapterDone ? '章の冒険の記録を更新しました！' : '冒険の記録を更新しました！') : '記録を保存できませんでした。JSONで保存してください。');
+}
+function renderAdventureRecords(latest = false) {
+  const mode = document.getElementById('adventure-kind'), select = document.getElementById('adventure-select'), out = document.getElementById('result-log-text');
+  if (!mode || !select || !out) return;
+  const old = select.value;
+  const records = adventureRecords.filter(r => r && r.kind === mode.value).slice().reverse();
+  select.replaceChildren();
+  records.forEach(r => { const option = document.createElement('option'); option.value = r.key; option.textContent = r.label; select.appendChild(option); });
+  if (!latest && records.some(r => r.key === old)) select.value = old;
+  const rec = records.find(r => r.key === select.value);
+  out.textContent = rec ? rec.body + (adventureTags(rec) ? '\n\n' + adventureTags(rec) : '') : 'シーンや章を完了すると、冒険の記録がここに表示されます。';
+}
+function showAdventureToast(message) {
+  let el = document.getElementById('adventure-toast');
+  if (!el) { el = document.createElement('div'); el.id = 'adventure-toast'; el.setAttribute('role','status'); el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100600;max-width:90vw;width:max-content;background:#34304c;color:white;padding:12px 18px;border-radius:10px;box-shadow:0 4px 18px #0006;pointer-events:none;text-align:center;white-space:pre-line'; document.body.appendChild(el); }
+  el.textContent = message + (message.includes('更新') ? '\n「記録」タブから確認できます。' : ''); el.hidden = false;
+  clearTimeout(adventureToastTimer); adventureToastTimer = setTimeout(() => { el.hidden = true; },3000);
+}
+function confirmSceneMove(onConfirm) {
+  if (document.getElementById('scene-move-overlay')) return;
+  const overlay = document.createElement('div'); overlay.id = 'scene-move-overlay';
+  overlay.innerHTML = `<div class="chapter-start-notice-card" role="dialog" aria-modal="true" aria-label="シーン移動確認"><h2>次のシーンへ進みますか？</h2><p>シーンを移動する前に、このシーンでの自分の行動やセリフを記録しておきましょう。</p><div class="chapter-start-notice-actions"><button type="button" class="btn btn-primary">次のシーンへ進む</button><button type="button" class="btn btn-sub">まだ進まない</button></div></div>`;
+  document.body.appendChild(overlay); const buttons = overlay.querySelectorAll('button'); buttons[0].onclick = () => {overlay.remove();onConfirm();}; buttons[1].onclick = () => overlay.remove(); buttons[1].focus();
+}
+
 let isStoryReviewMode = false;
 let storyReviewIndex = 0;
 let storyReviewEntries = [];
@@ -3295,6 +3353,7 @@ let focusedEditorLineIdx = 0;
 let branchMapZoom = 1;
 let branchMapWorldSize = { width: 1200, height: 700 };
 
+let testPlaySnapshot = null;
 let activeTabName = "home";
 let activePlayStage = "entry";
 let activePlaySubtab = "story";
@@ -3428,6 +3487,7 @@ function goToHPZeroScene(sourceScene = null) {
   if (!nextSc) return false;
   const fromScene = sceneForRule || currentScenario.scenes.find(s => s.id === currentSceneId);
   playHistory.push(`${formatText((fromScene || {}).location || "現在のシーン" )}：HPが0になったため「${formatText(nextSc.location || nextSc.id)}」へ移動`);
+  if (fromScene && fromScene.id !== nextSc.id) storeAdventureRecord(fromScene, fromScene.chapterId !== nextSc.chapterId);
   autoRouteTriggeredInCycle.clear();
   currentSceneId = nextSc.id;
   storyLineState.sceneId = nextSc.id;
@@ -3781,6 +3841,7 @@ function closeMobileTopNav() {
   syncMobileTopNavToggle();
 }
 function switchTab(tabName) {
+  if (testPlaySnapshot && tabName !== "play") finishEditorTestPlay();
   closeMobileTopNav();
   if (tabName !== "play") document.body.classList.remove("mobile-story-fullscreen");
   if (isDistributionLocked() && tabName === "editor") {
@@ -3883,6 +3944,7 @@ function createNewScenario() {
   playerActionLogs = {};
   mainStoryLogs.length = 0;
   storyTextLogs = [];
+  adventureRecords = [];
   completedChapterIds.clear();
   currentSceneId = currentScenario.startScene;
   activeEditorChapterId = currentScenario.chapters[0].id;
@@ -3908,6 +3970,7 @@ function createNewScenario() {
 
 
 function setPlayStage(stageName) {
+  if (testPlaySnapshot && stageName !== "game") { switchTab("editor"); return; }
   activePlayStage = stageName;
   if (stageName !== "game") document.body.classList.remove("mobile-story-fullscreen");
   ["entry", "create-chara", "select-chara", "game"].forEach(st => {
@@ -3941,6 +4004,7 @@ function setPlayStage(stageName) {
 }
 
 function switchPlaySubtab(subName) {
+  if (testPlaySnapshot && subName !== "story") { alert("テストプレイ中はメインストーリーのみ確認できます。編集に戻ると通常プレイに復帰します。"); return; }
   closeMobileTopNav();
   activePlaySubtab = subName;
   if (subName !== "story") document.body.classList.remove("mobile-story-fullscreen");
@@ -4161,6 +4225,7 @@ function confirmNewCharacterAndStart() {
   storyLineState.hpZeroPending = false;
   mainStoryLogs.length = 0;
   storyTextLogs = [];
+  adventureRecords = [];
   completedChapterIds.clear();
   recommendedNextChapterId = null;
   autoRouteTriggeredInCycle.clear();
@@ -4802,7 +4867,7 @@ function exportPlayDataJSON() {
         sceneId: currentSceneId,
         history: playHistory,
         actionLogs: playerActionLogs,
-        storyTextLogs
+        storyTextLogs, adventureRecords
       }
     };
 
@@ -4879,6 +4944,7 @@ function importPlayDataJSON(event) {
         playHistory = Array.isArray(data.progress.history) ? data.progress.history : [];
         playerActionLogs = (data.progress.actionLogs && typeof data.progress.actionLogs === "object") ? data.progress.actionLogs : {};
         storyTextLogs = Array.isArray(data.progress.storyTextLogs) ? data.progress.storyTextLogs : [];
+        adventureRecords = Array.isArray(data.progress.adventureRecords) ? data.progress.adventureRecords : [];
         autoRouteTriggeredInCycle.clear();
         storyLineState.sceneId = currentSceneId;
         storyLineState.lineIndex = 0;
@@ -5246,7 +5312,7 @@ function renderScenarioDetailTab() {
 }
 
 // ==================== プレイ進行＆シーン突入時の役職自動ルート分岐 ====================
-function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
+function startScenario(scenarioObj, goToPlay = true, preserveProgress = false, testStartId = null) {
   isStoryReviewMode = false;
   storyReviewIndex = 0;
   currentScenario = normalizeScenario(scenarioObj);
@@ -5265,13 +5331,14 @@ function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
   if (!preserveProgress) {
     mainStoryLogs.length = 0;
   storyTextLogs = [];
+  adventureRecords = [];
     completedChapterIds.clear();
     recommendedNextChapterId = null;
   }
 
   const restored = preserveProgress ? loadStoryProgressForChara(charaData.id) : false;
   if (!restored) {
-    currentSceneId = currentScenario.startScene;
+    currentSceneId = testStartId || currentScenario.startScene;
     playHistory = [];
     if (!preserveProgress) {
       playerActionLogs = {};
@@ -5281,6 +5348,13 @@ function startScenario(scenarioObj, goToPlay = true, preserveProgress = false) {
   storyLineState.sceneId = currentSceneId;
   storyLineState.lineIndex = 0;
   storyLineState.choicesRevealed = false;
+  if (testStartId) {
+    storyLineState.hpZeroPending = false;
+    pendingChapterStartSceneId = "";
+    charaData.currentHP = getInitialHP();
+    charaData.hpAppliedEvents = [];
+    charaData.hpScenarioKey = String(currentScenario.title || "default");
+  }
 
   activeGlossaryGenre = "__ALL__";
   glossarySearchQuery = "";
@@ -5328,7 +5402,7 @@ function showChapterStartNotice(nextScene) {
   if (!overlay) {
     overlay = document.createElement("div");
     overlay.id = "chapter-start-notice-overlay";
-    overlay.innerHTML = `<div class="chapter-start-notice-card" role="dialog" aria-modal="true" aria-labelledby="chapter-start-notice-title"><div class="chapter-start-notice-heading">章の切り替え</div><h2 id="chapter-start-notice-title"></h2><p>次の章を開始しますか？</p><div class="chapter-start-notice-actions"><button type="button" class="btn btn-primary" id="chapter-start-notice-confirm">次の章を開始する</button><button type="button" class="btn btn-sub" id="chapter-start-notice-later">あとで開始する</button></div></div>`;
+    overlay.innerHTML = `<div class="chapter-start-notice-card" role="dialog" aria-modal="true" aria-labelledby="chapter-start-notice-title"><div class="chapter-start-notice-heading">章の切り替え</div><h2 id="chapter-start-notice-title"></h2><p>次の章を開始しますか？<br>移動する前に、このシーンでの自分の行動やセリフを記録しておきましょう。</p><div class="chapter-start-notice-actions"><button type="button" class="btn btn-primary" id="chapter-start-notice-confirm">次の章を開始する</button><button type="button" class="btn btn-sub" id="chapter-start-notice-later">あとで開始する</button></div></div>`;
     document.body.appendChild(overlay);
     const confirmButton = overlay.querySelector("#chapter-start-notice-confirm");
     if (confirmButton) confirmButton.addEventListener("click", confirmChapterStartNotice);
@@ -5357,6 +5431,8 @@ function confirmChapterStartNotice() {
     ? currentScenario.scenes.find(scene => String(scene.id) === String(sceneId)) || null
     : null;
   if (!nextScene) return;
+  const previous = currentScenario.scenes.find(s => s.id === currentSceneId);
+  if (previous && previous.id !== nextScene.id) storeAdventureRecord(previous, true, false);
   autoRouteTriggeredInCycle.clear();
   currentSceneId = nextScene.id;
   storyLineState.sceneId = currentSceneId;
@@ -5638,6 +5714,7 @@ function buildNovelStageHTML(scene, contentHTML, activeLine) {
 }
 
 function renderScene() {
+  renderAdventureRecords();
   if (isStoryReviewMode) { renderStoryReviewEntry(); return; }
   const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
   if (!scene) return;
@@ -5668,6 +5745,7 @@ function renderScene() {
       if (nextSc && nextSc.id !== scene.id) {
         const nextLoc = formatText(nextSc.location || nextSc.id);
         playHistory.push(`${locLabel}：[自動分岐 ${condSummary}] → ${nextLoc}`);
+        storeAdventureRecord(scene, scene.chapterId !== nextSc.chapterId);
         currentSceneId = nextSc.id;
         storyLineState.sceneId = nextSc.id;
         storyLineState.lineIndex = 0;
@@ -5878,6 +5956,7 @@ function advanceAfterLineChoice(rawTarget, currentSceneObj) {
     }
     const nextInChap = getNextSceneInCurrentChapter(currentSceneObj);
     if (nextInChap) {
+      storeAdventureRecord(currentSceneObj);
       autoRouteTriggeredInCycle.clear();
       currentSceneId = nextInChap.id;
       storyLineState.sceneId = nextInChap.id;
@@ -5888,6 +5967,9 @@ function advanceAfterLineChoice(rawTarget, currentSceneObj) {
       return;
     }
     recordMainStoryCompletion(currentSceneObj);
+    showEndingBox(currentSceneObj);
+    renderReviewSection();
+    saveStoryProgressForChara(charaData.id);
     const chList = getChapterListWithScenes();
     const curIdx = chList.findIndex(c => c.id === currentSceneObj.chapterId);
     if (curIdx >= 0 && curIdx + 1 < chList.length) {
@@ -5899,7 +5981,6 @@ function advanceAfterLineChoice(rawTarget, currentSceneObj) {
     }
     saveStoryProgressForChara(charaData.id);
     renderScene();
-    alert(`${getChapterById(currentSceneObj.chapterId).title} を完了しました！振り返り欄に記録されました。`);
     return;
   }
 
@@ -5907,9 +5988,14 @@ function advanceAfterLineChoice(rawTarget, currentSceneObj) {
   const nextSc = currentScenario.scenes.find(s => s.id === resolvedId);
   if (nextSc) {
     if (String(nextSc.chapterId || "") !== String(currentSceneObj.chapterId || "")) {
+      recordMainStoryCompletion(currentSceneObj);
+      showEndingBox(currentSceneObj);
+      renderReviewSection();
+      saveStoryProgressForChara(charaData.id);
       showChapterStartNotice(nextSc);
       return;
     }
+    if (nextSc.id !== currentSceneObj.id) storeAdventureRecord(currentSceneObj);
     autoRouteTriggeredInCycle.clear();
     currentSceneId = nextSc.id;
     storyLineState.sceneId = nextSc.id;
@@ -5964,6 +6050,8 @@ function nextStoryLine() {
 
   const nextInChap = getNextSceneInCurrentChapter(scene);
   if (nextInChap) {
+    confirmSceneMove(() => {
+    storeAdventureRecord(scene);
     autoRouteTriggeredInCycle.clear();
     currentSceneId = nextInChap.id;
     storyLineState.sceneId = nextInChap.id;
@@ -5971,10 +6059,14 @@ function nextStoryLine() {
     storyLineState.choicesRevealed = false;
     saveStoryProgressForChara(charaData.id);
     renderScene();
+    });
     return;
   }
 
   recordMainStoryCompletion(scene);
+  showEndingBox(scene);
+  renderReviewSection();
+  saveStoryProgressForChara(charaData.id);
   const chList = getChapterListWithScenes();
   const curIdx = chList.findIndex(c => c.id === scene.chapterId);
   if (curIdx >= 0 && curIdx + 1 < chList.length) {
@@ -5987,7 +6079,6 @@ function nextStoryLine() {
 
   saveStoryProgressForChara(charaData.id);
   renderScene();
-  alert(`${getChapterById(scene.chapterId).title} を完了しました！振り返り欄に記録されました。`);
 }
 
 
@@ -6030,7 +6121,7 @@ function showChoiceConfirmNotice(choiceLabel, onConfirm) {
   overlay.style.cssText = "position:fixed;inset:0;z-index:100500;background:rgba(10,12,24,.72);display:flex;align-items:center;justify-content:center;padding:18px;";
   const panel = document.createElement("div");
   panel.style.cssText = "width:min(440px,100%);max-height:85vh;overflow:auto;background:var(--panel,#24243a);color:var(--text,#fff);border:1px solid var(--border,#686080);border-radius:16px;padding:22px;box-shadow:0 16px 48px rgba(0,0,0,.4);text-align:center;";
-  panel.innerHTML = `<div style="font-size:1.08rem;font-weight:700;margin-bottom:12px;">選択内容の確認</div><div style="font-weight:600;margin-bottom:12px;">「${escapeHTML(formatText(choiceLabel))}」</div><p style="line-height:1.7;margin:0 0 20px;">この選択を決定すると、選んだ分岐に沿ってストーリーが進行します。<br>決定後は元の選択に戻せない場合があります。</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><button type="button" id="branch-choice-confirm-cancel" class="btn btn-sub">選び直す</button><button type="button" id="branch-choice-confirm-ok" class="btn btn-primary">この選択で進む</button></div>`;
+  panel.innerHTML = `<div style="font-size:1.08rem;font-weight:700;margin-bottom:12px;">選択内容の確認</div><div style="font-weight:600;margin-bottom:12px;">「${escapeHTML(formatText(choiceLabel))}」</div><p style="line-height:1.7;margin:0 0 20px;">この選択を決定すると、選んだ分岐に沿ってストーリーが進行します。<br>決定後は元の選択に戻せない場合があります。<br>シーンを移動する場合は、先に自分の行動やセリフを記録しておきましょう。</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><button type="button" id="branch-choice-confirm-cancel" class="btn btn-sub">選び直す</button><button type="button" id="branch-choice-confirm-ok" class="btn btn-primary">この選択で進む</button></div>`;
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
   const close = () => overlay.remove();
@@ -6099,51 +6190,16 @@ function executeChoiceSelection(choiceIdx, isInline = false) {
 
   playHistory.push(`${formatText(scene.location)}：「${formatText(choice.label)}」${resultNote}`);
 
-  if (isInline) {
-    advanceAfterLineChoice(chosenTarget, scene);
-    return;
-  }
-
-  const resolvedId = resolveTargetSceneId(chosenTarget);
-  const nextSc = currentScenario.scenes.find(s => s.id === resolvedId);
-  if (nextSc) {
-    autoRouteTriggeredInCycle.clear();
-    currentSceneId = nextSc.id;
-    storyLineState.sceneId = nextSc.id;
-    storyLineState.lineIndex = 0;
-    storyLineState.choicesRevealed = false;
-    saveStoryProgressForChara(charaData.id);
-    renderScene();
-  } else {
-    alert(`遷移先「${chosenTarget}」が見つかりません。シナリオ作成画面で遷移先を確認してください。`);
-  }
+  advanceAfterLineChoice(chosenTarget, scene);
 }
 
 
-
-function showEndingBox(scene) {
-  const box = document.getElementById("ending-box");
-  const logEl = document.getElementById("result-log-text");
-  box.style.display = "block";
-  logEl.textContent = appendTagsToLogText(buildEndingLogRawText(scene));
-}
-
-function refreshEndingLogIfVisible() {
-  const box = document.getElementById("ending-box");
-  const logEl = document.getElementById("result-log-text");
-  if (!box || !logEl || box.style.display === "none") return;
-  const scene = currentScenario.scenes.find(s => s.id === currentSceneId);
-  if (scene) {
-    logEl.textContent = appendTagsToLogText(buildEndingLogRawText(scene));
-  }
-}
-
+function showEndingBox(scene) { storeAdventureRecord(scene, true); }
+function refreshEndingLogIfVisible() { renderAdventureRecords(); }
 function copyResultLog() {
-  const raw = document.getElementById("result-log-text").textContent;
-  const textToCopy = appendTagsToLogText(raw);
-  navigator.clipboard.writeText(textToCopy).then(() => {
-    alert("X投稿用タグ付きのログをクリップボードにコピーしました！");
-  });
+  const select = document.getElementById('adventure-select');
+  if (!select || !select.value) return;
+  navigator.clipboard.writeText(document.getElementById('result-log-text').textContent).then(() => alert('X投稿用ログをコピーしました！')).catch(() => alert('コピーできませんでした。文章を選択してコピーしてください。'));
 }
 
 // ==================== 探索者の行動・セリフ記入＆ログ化 ====================
@@ -8864,6 +8920,7 @@ function openBranchMap() {
     <div class="branch-map-header">
       <div class="branch-map-header-title"><strong>◇ ストーリー分岐マップ</strong><div class="hint">シーンを選ぶと編集画面へ移動します</div></div>
       <div class="branch-map-controls">
+        <select id="branch-map-scope" aria-label="表示する章" style="max-width:100%;width:auto;"></select>
         <button type="button" class="btn btn-sub" onclick="changeBranchMapZoom(-0.15)">－</button>
         <span id="branch-map-zoom-label" class="hint" style="min-width:46px;text-align:center;">100%</span>
         <button type="button" class="btn btn-sub" onclick="changeBranchMapZoom(0.15)">＋</button>
@@ -8878,8 +8935,27 @@ function openBranchMap() {
   `;
   overlay.addEventListener("click", event => { if (event.target === overlay) closeBranchMap(); });
   document.body.appendChild(overlay);
+  const scope = document.getElementById("branch-map-scope");
+  scope.add(new Option("シナリオ全体", ""));
+  (currentScenario.chapters || []).forEach(ch => scope.add(new Option(ch.title || "名称未設定", String(ch.id))));
+  scope.value = Array.from(scope.options).some(o => o.value === String(activeEditorChapterId)) ? String(activeEditorChapterId) : "";
+  scope.addEventListener("change", () => { renderBranchMap(); centerBranchMapScene(); });
   renderBranchMap();
-  fitBranchMap();
+  centerBranchMapScene();
+}
+
+function centerBranchMapScene() {
+  const viewport = document.getElementById("branch-map-viewport");
+  if (!viewport) return;
+  branchMapZoom = Math.max(.35, Math.min(1, (viewport.clientWidth - 32) / 250));
+  updateBranchMapScale();
+  const node = viewport.querySelector(".branch-map-node.is-current") || viewport.querySelector(".branch-map-node");
+  viewport.scrollLeft = 0; viewport.scrollTop = 0;
+  if (node) {
+    const r = node.getBoundingClientRect(), v = viewport.getBoundingClientRect();
+    viewport.scrollLeft = Math.max(0, r.left - v.left + r.width / 2 - v.width / 2);
+    viewport.scrollTop = Math.max(0, r.top - v.top + r.height / 2 - v.height / 2);
+  }
 }
 
 function closeBranchMap() {
@@ -8923,76 +8999,89 @@ function focusBranchMapScene(sceneId) {
 function renderBranchMap() {
   const world = document.getElementById("branch-map-world");
   if (!world) return;
-  const scenes = Array.isArray(currentScenario.scenes) ? currentScenario.scenes : [];
+  const allScenes = Array.isArray(currentScenario.scenes) ? currentScenario.scenes : [];
+  const scope = document.getElementById("branch-map-scope").value;
+  const scenes = scope ? allScenes.filter(sc => String(sc.chapterId) === scope) : allScenes;
+  const currentId = typeof focusedEditorSceneIdx === "number" ? String(allScenes[focusedEditorSceneIdx]?.id ?? "") : "";
   if (!scenes.length) {
     branchMapWorldSize = { width: 600, height: 360 };
+    world.style.width = "600px"; world.style.height = "360px";
     world.innerHTML = `<div class="branch-map-empty">シーンがまだありません。シーンを追加すると、ここに分岐マップが表示されます。</div>`;
     updateBranchMapScale();
     return;
   }
 
-  const edges = collectBranchMapEdges(scenes);
-  const sceneById = new Map(scenes.map(scene => [String(scene.id), scene]));
-  const outgoing = new Map();
-  edges.forEach(edge => {
-    if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
-    outgoing.get(edge.from).push(edge.to);
-  });
-
-  const startId = sceneById.has(String(currentScenario.startScene)) ? String(currentScenario.startScene) : String(scenes[0].id);
-  const depth = new Map([[startId, 0]]);
-  const queue = [startId];
-  while (queue.length) {
-    const id = queue.shift();
-    const nextDepth = depth.get(id) + 1;
-    (outgoing.get(id) || []).forEach(targetId => {
-      if (!depth.has(targetId)) { depth.set(targetId, nextDepth); queue.push(targetId); }
-    });
-  }
-  const maxDepth = Math.max(0, ...Array.from(depth.values()));
-  const chapterOrder = new Map((currentScenario.chapters || []).map((chapter, index) => [String(chapter.id), index]));
-  scenes.forEach((scene, index) => {
-    if (!depth.has(String(scene.id))) {
-      const chOrder = chapterOrder.has(String(scene.chapterId)) ? chapterOrder.get(String(scene.chapterId)) : 0;
-      depth.set(String(scene.id), maxDepth + 1 + chOrder);
+  // Map-only sequential edges, including chapter boundaries and terminal NEXT_LINE choices.
+  const allEdges = collectBranchMapEdges(allScenes);
+  const chapters = getChapterListWithScenes();
+  allScenes.forEach(scene => {
+    const lines = Array.isArray(scene.lines) ? scene.lines : [];
+    const trailing = !scene.isEnding && scene.hasChoices && Array.isArray(scene.choices) && scene.choices.length;
+    const last = lines[lines.length - 1];
+    const terminalChoices = trailing ? scene.choices : last && last.type === "choice" ? last.choices : null;
+    const nextLine = Array.isArray(terminalChoices) && terminalChoices.some(c => isNextLineTarget(normalizeChoiceItem(c).nextScene));
+    const canContinue = !scene.isEnding && !trailing && (!last || last.type !== "choice") && lines.every(line => line.type !== "choice" || (line.choices || []).some(c => isNextLineTarget(normalizeChoiceItem(c).nextScene)));
+    if (!canContinue && !nextLine) return;
+    let next = getNextSceneInCurrentChapter(scene);
+    if (!next) {
+      const i = chapters.findIndex(c => c.id === scene.chapterId);
+      if (i >= 0 && i + 1 < chapters.length) next = getFirstSceneOfChapter(chapters[i + 1].id);
     }
+    if (!next) return;
+    const from = String(scene.id), to = String(next.id);
+    const existing = allEdges.find(e => e.from === from && e.to === to && e.label === "次のシーン");
+    if (existing) { existing.kind = "role"; existing.sequential = true; }
+    else allEdges.push({from, to, label: nextLine ? "次の行へ（シーン終了）" : "次のシーン", kind: "role", sequential: true});
   });
-
-  const layers = new Map();
-  scenes.forEach((scene, originalIndex) => {
-    const rank = depth.get(String(scene.id)) || 0;
-    if (!layers.has(rank)) layers.set(rank, []);
-    layers.get(rank).push({ scene, originalIndex });
-  });
-  const ranks = Array.from(layers.keys()).sort((a, b) => a - b);
-  ranks.forEach(rank => layers.get(rank).sort((a, b) => a.originalIndex - b.originalIndex));
-
-  const nodeW = 210, nodeH = 88, gapX = 105, gapY = 42, marginX = 45, marginY = 45;
-  const positions = new Map();
-  let maxLayerCount = 1;
-  ranks.forEach(rank => {
-    const layer = layers.get(rank);
-    maxLayerCount = Math.max(maxLayerCount, layer.length);
-    layer.forEach((entry, index) => positions.set(String(entry.scene.id), {
-      x: marginX + rank * (nodeW + gapX), y: marginY + index * (nodeH + gapY)
-    }));
-  });
-  const maxRank = Math.max(...ranks);
-  const worldW = marginX * 2 + (maxRank + 1) * nodeW + maxRank * gapX;
-  const worldH = marginY * 2 + maxLayerCount * nodeH + Math.max(0, maxLayerCount - 1) * gapY;
-  branchMapWorldSize = { width: Math.max(600, worldW), height: Math.max(360, worldH) };
+  const visibleIds = new Set(scenes.map(sc => String(sc.id)));
+  const edges = allEdges.filter(e => visibleIds.has(e.from) && visibleIds.has(e.to));
+  const external = allEdges.filter(e => visibleIds.has(e.from) && !visibleIds.has(e.to));
+  const outgoing = new Map();
+  edges.forEach(e => { if (!outgoing.has(e.from)) outgoing.set(e.from, []); outgoing.get(e.from).push(e); });
+  const ordered = id => (outgoing.get(id) || []).slice().sort((a,b) => priority(a)-priority(b));
+  const priority = e => e.sequential ? 0 : e.kind === "normal" ? 1 : e.kind === "role" ? 2 : 3;
+  const startId = visibleIds.has(String(currentScenario.startScene)) ? String(currentScenario.startScene) : String(scenes[0].id);
+  const nodeW = 210, nodeH = 110, gapX = 85, gapY = 100, marginX = 45, marginY = 45;
+  const slots = new Map(), tails = new Map(), pending = [];
+  let maxLane = 0, maxRank = 0;
+  function placeChain(start, lane, rank) {
+    let id = start;
+    rank = Math.max(rank, (tails.get(lane) ?? -1) + 1);
+    while (id && !slots.has(id)) {
+      slots.set(id, {lane, rank}); tails.set(lane, rank);
+      maxLane = Math.max(maxLane, lane); maxRank = Math.max(maxRank, rank);
+      const options = ordered(id).filter(e => e.to !== id);
+      const main = options.find(e => e.kind !== "fail");
+      options.forEach(e => { if (e !== main && (!main || e.to !== main.to)) pending.push({edge:e,lane,rank}); });
+      id = main && main.to; rank++;
+    }
+  }
+  placeChain(startId, 0, 0);
+  function drain() {
+    for (let i=0; i<pending.length; i++) {
+      const p = pending[i];
+      if (!slots.has(p.edge.to)) placeChain(p.edge.to, ++maxLane, p.rank+1);
+    }
+    pending.length = 0;
+  }
+  drain();
+  scenes.forEach(sc => { const id=String(sc.id); if (!slots.has(id)) { placeChain(id, 0, maxRank+1); drain(); } });
+  const positions = new Map(Array.from(slots, ([id,p]) => [id,{x:marginX+p.lane*(nodeW+gapX),y:marginY+p.rank*(nodeH+gapY)}]));
+  const worldW = marginX*2+(maxLane+1)*nodeW+maxLane*gapX;
+  const worldH = marginY*2+(maxRank+1)*nodeH+maxRank*gapY;
+  branchMapWorldSize = {width:Math.max(300,worldW),height:Math.max(360,worldH)};
 
   const svgEdges = edges.map(edge => {
     const from = positions.get(edge.from), to = positions.get(edge.to);
     if (!from || !to) return "";
-    const forward = to.x >= from.x;
-    const sx = forward ? from.x + nodeW : from.x;
-    const tx = forward ? to.x : to.x + nodeW;
-    const sy = from.y + nodeH / 2, ty = to.y + nodeH / 2;
-    const curve = Math.max(42, Math.abs(tx - sx) * 0.42);
-    const c1 = sx + (forward ? curve : -curve), c2 = tx - (forward ? curve : -curve);
-    const path = `M ${sx} ${sy} C ${c1} ${sy}, ${c2} ${ty}, ${tx} ${ty}`;
-    const midX = (sx + tx) / 2, midY = (sy + ty) / 2 - 8;
+    const forward = to.y > from.y;
+    const sx = from.x + nodeW / 2, tx = to.x + nodeW / 2;
+    const sy = forward ? from.y + nodeH : from.y;
+    const ty = forward ? to.y : to.y + nodeH;
+    const curve = Math.max(42, Math.abs(ty - sy) * .42);
+    const path = edge.from === edge.to ? `M ${from.x + nodeW} ${from.y + 25} C ${from.x + nodeW + 40} ${from.y - 25}, ${from.x + nodeW + 40} ${from.y + nodeH + 25}, ${from.x + nodeW} ${from.y + nodeH - 25}` : `M ${sx} ${sy} C ${sx} ${sy + (forward ? curve : -curve)}, ${tx} ${ty - (forward ? curve : -curve)}, ${tx} ${ty}`;
+    const midX = edge.from === edge.to ? from.x + nodeW + 20 : (sx + tx) / 2;
+    const midY = (sy + ty) / 2 - 8;
     const label = edge.label.length > 24 ? edge.label.slice(0, 23) + "…" : edge.label;
     const cls = edge.kind === "role" ? "role" : edge.kind === "fail" ? "fail" : "";
     const marker = edge.kind === "role" ? "url(#branch-arrow-role)" : edge.kind === "fail" ? "url(#branch-arrow-fail)" : "url(#branch-arrow)";
@@ -9002,10 +9091,11 @@ function renderBranchMap() {
   const nodes = scenes.map(scene => {
     const pos = positions.get(String(scene.id));
     const chapter = (currentScenario.chapters || []).find(ch => ch.id === scene.chapterId);
-    const isStart = String(scene.id) === startId;
+    const isStart = String(scene.id) === String(currentScenario.startScene);
+    const isCurrent = String(scene.id) === currentId;
     const isEnding = !!scene.isEnding;
     const badges = `${isStart ? `<span class="branch-map-pill">開始地点</span>` : ""}${isEnding ? `<span class="branch-map-pill" style="background:rgba(226,185,94,.18);color:#f0d58c;">結末</span>` : ""}`;
-    return `<button type="button" class="branch-map-node ${isStart ? "is-start" : ""} ${isEnding ? "is-ending" : ""}" style="left:${pos.x}px;top:${pos.y}px;" onclick="focusBranchMapScene('${escapeAttr(scene.id)}')"><span class="branch-map-node-id"><span>${escapeHTML(scene.id)}</span>${badges}</span><span class="branch-map-node-title">${escapeHTML(scene.location || "名称未設定")}</span><span class="branch-map-node-chapter">${escapeHTML(chapter ? chapter.title : "章未設定")}</span></button>`;
+    return `<button type="button" class="branch-map-node ${isStart ? "is-start" : ""} ${isEnding ? "is-ending" : ""} ${isCurrent ? "is-current" : ""}" style="left:${pos.x}px;top:${pos.y}px;" data-scene-id="${escapeAttr(scene.id)}"><span class="branch-map-node-id"><span>${escapeHTML(scene.id)}</span>${badges}</span><span class="branch-map-node-title">${escapeHTML(scene.location || "名称未設定")}</span><span class="branch-map-node-chapter">${escapeHTML(chapter ? chapter.title : "章未設定")}</span>${isCurrent ? `<span class="branch-map-current-label">編集中</span>` : ""}${external.some(e => e.from === String(scene.id)) ? `<span class="branch-map-external">別章への分岐あり</span>` : ""}</button>`;
   }).join("");
 
   world.style.width = `${branchMapWorldSize.width}px`;
@@ -9019,6 +9109,7 @@ function renderBranchMap() {
       </defs>${svgEdges}
     </svg>${nodes}
   `;
+  world.querySelectorAll("[data-scene-id]").forEach(node => node.addEventListener("click", () => focusBranchMapScene(node.dataset.sceneId)));
   updateBranchMapScale();
 }
 
@@ -9800,14 +9891,56 @@ function collectScenarioFromForm() {
   return normalizeScenario(currentScenario);
 }
 
+function finishEditorTestPlay() {
+  const snap = testPlaySnapshot;
+  if (!snap) return;
+  currentScenario = snap.scenario;
+  charaData = snap.chara; savedCharacters = snap.slots;
+  currentSceneId = snap.scene; playHistory = snap.history;
+  playerActionLogs = snap.actions; storyTextLogs = snap.text; adventureRecords = snap.records;
+  Object.assign(storyLineState, snap.line);
+  mainStoryLogs.splice(0, mainStoryLogs.length, ...snap.main);
+  completedChapterIds.clear(); snap.completed.forEach(id => completedChapterIds.add(id));
+  recommendedNextChapterId = snap.next; pendingChapterStartSceneId = snap.pending;
+  isStoryReviewMode = snap.review; storyReviewIndex = snap.reviewIndex;
+  storyReviewEntries = snap.reviewEntries; storyReviewGroups = snap.reviewGroups;
+  activePlayStage = snap.stage; activePlaySubtab = snap.subtab;
+  for (const [map, entries] of snap.maps) { map.clear(); entries.forEach(([k,v]) => map.set(k,v)); }
+  autoRouteTriggeredInCycle.clear(); snap.auto.forEach(k => autoRouteTriggeredInCycle.add(k));
+  for (const id of ["scene-move-overlay", "branch-choice-confirm-overlay", "chapter-start-notice-overlay", "test-play-banner"]) document.getElementById(id)?.remove();
+  clearTimeout(adventureToastTimer); const toast = document.getElementById("adventure-toast"); if (toast) toast.hidden = true;
+  testPlaySnapshot = null;
+  updateHUD(); updateHomeSummary();
+}
+
 function applyEditorToPlay() {
+  if (testPlaySnapshot) return;
   const built = collectScenarioFromForm();
+  const focused = Number.isInteger(focusedEditorSceneIdx) ? built.scenes[focusedEditorSceneIdx] : null;
+  const chapterList = document.getElementById("editor-chapter-list-view");
+  const chapterSelected = activeEditorSubtab === "story" && (!chapterList || chapterList.style.display === "none");
+  const target = (chapterSelected && focused && focused.chapterId === activeEditorChapterId ? focused : null)
+    || (chapterSelected ? built.scenes.find(s => s.chapterId === activeEditorChapterId) : null)
+    || built.scenes.find(s => s.id === built.startScene) || built.scenes[0];
+  if (!target) { alert("テストプレイできるシーンがありません。"); return; }
   saveEditorDraftNow();
-  startScenario(built, true, true);
-  activePlayStage = "game";
-  switchTab("play");
-  switchPlaySubtab("story");
-  alert("シナリオを反映しました！");
+  const clone = value => JSON.parse(JSON.stringify(value));
+  testPlaySnapshot = { scenario: currentScenario, chara: charaData, slots: savedCharacters,
+    scene: currentSceneId, history: playHistory, actions: playerActionLogs, text: storyTextLogs, records: adventureRecords,
+    line: {...storyLineState}, main: [...mainStoryLogs], completed: [...completedChapterIds], next: recommendedNextChapterId,
+    pending: pendingChapterStartSceneId, review: isStoryReviewMode, reviewIndex: storyReviewIndex,
+    reviewEntries: storyReviewEntries, reviewGroups: storyReviewGroups, stage: activePlayStage, subtab: activePlaySubtab,
+    maps: [guestAssignedSpotMap,npcAssignedSpotMap,mapDrawnLineMap].map(m => [m,[...m]]), auto: [...autoRouteTriggeredInCycle] };
+  charaData = clone(charaData); savedCharacters = clone(savedCharacters);
+  activePlaySubtab = "story";
+  try {
+    startScenario(clone(built), true, false, target.id);
+    const banner = document.createElement("div"); banner.id = "test-play-banner";
+    banner.style.cssText = "position:fixed;bottom:12px;right:12px;z-index:10000;background:#34304c;color:white;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:center";
+    const label = document.createElement("span"); label.textContent = "テストプレイ中（保存なし）";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn btn-sub"; btn.textContent = "編集に戻る"; btn.onclick = () => switchTab("editor");
+    banner.append(label,btn); document.body.appendChild(banner);
+  } catch (err) { finishEditorTestPlay(); switchTab("editor"); console.error(err); alert("テストプレイを開始できませんでした。"); }
 }
 
 function exportScenarioJSON(exportMode = "normal") {

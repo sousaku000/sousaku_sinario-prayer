@@ -899,6 +899,7 @@ function redoEditorChange() {
 }
 
 function queueAuxiliaryImageSave(storageKey, value) {
+  if (typeof testPlaySnapshot !== "undefined" && testPlaySnapshot) return true;
   return auxiliaryImageManager.queueSave(storageKey, value);
 }
 
@@ -926,6 +927,7 @@ async function prepareScenarioImagesForActivation(scenarioObj) {
 }
 
 function saveEditorDraftNow() {
+  if (typeof testPlaySnapshot !== "undefined" && testPlaySnapshot) return true;
   const scenarioSnapshot = JSON.parse(JSON.stringify(currentScenario || {}));
   const workspaceId = String(scenarioSnapshot.workspaceId || "default");
   const saveTask = async () => {
@@ -1776,11 +1778,13 @@ function getCharaProgressKey(charaId) {
 }
 
 function saveStoryProgressForChara(charaId) {
-  safeStorageSetItem(getCharaProgressKey(charaId || charaData.id), JSON.stringify({
+  if (typeof testPlaySnapshot !== "undefined" && testPlaySnapshot) return true;
+  return safeStorageSetItem(getCharaProgressKey(charaId || charaData.id), JSON.stringify({
     sceneId: currentSceneId,
     history: playHistory,
     actionLogs: playerActionLogs,
     storyTextLogs,
+    adventureRecords,
     currentHP: Number.isFinite(Number(charaData.currentHP)) ? Number(charaData.currentHP) : getInitialHP(),
     hpAppliedEvents: Array.isArray(charaData.hpAppliedEvents) ? charaData.hpAppliedEvents : [],
     hpScenarioKey: String(charaData.hpScenarioKey || currentScenario.title || "default")
@@ -1793,6 +1797,7 @@ function loadStoryProgressForChara(charaId) {
     if (!raw) {
       playerActionLogs = {};
       storyTextLogs = [];
+      adventureRecords = [];
       return false;
     }
     const parsed = JSON.parse(raw);
@@ -1801,6 +1806,7 @@ function loadStoryProgressForChara(charaId) {
       playHistory = Array.isArray(parsed.history) ? parsed.history : [];
       playerActionLogs = (parsed.actionLogs && typeof parsed.actionLogs === "object") ? parsed.actionLogs : {};
       storyTextLogs = Array.isArray(parsed.storyTextLogs) ? parsed.storyTextLogs : [];
+      adventureRecords = Array.isArray(parsed.adventureRecords) ? parsed.adventureRecords : [];
       if (Number.isFinite(Number(parsed.currentHP))) charaData.currentHP = Math.max(0, Number(parsed.currentHP));
       if (Array.isArray(parsed.hpAppliedEvents)) charaData.hpAppliedEvents = parsed.hpAppliedEvents;
       charaData.hpScenarioKey = String((currentScenario && currentScenario.title) || "default");
@@ -1811,6 +1817,7 @@ function loadStoryProgressForChara(charaId) {
   } catch (e) {}
   playerActionLogs = {};
   storyTextLogs = [];
+      adventureRecords = [];
   return false;
 }
 
